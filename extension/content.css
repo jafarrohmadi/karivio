@@ -1,0 +1,7 @@
+/* Karivio Host-Page Input Highlight (Widget & Toast diisolasi via Shadow DOM) */
+.kp-highlight-solved {
+  outline: 2px solid #2563EB !important;
+  outline-offset: 1px !important;
+  background-color: rgba(37, 99, 235, 0.06) !important;
+  transition: outline-color 0.25s ease, background-color 0.25s ease !important;
+}

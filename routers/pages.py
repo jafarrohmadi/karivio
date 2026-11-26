@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""
+routers/pages.py
+Server-rendered HTML pages (Landing ID/EN, Dashboard, Auth, Pricing, Legal, Blog),
+SEO endpoints (/sitemap.xml, /robots.txt), and Chrome Extension ZIP download.
+"""
+
+import json
+import os
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+
+from core.config import settings
+from core.database import BASE_DIR, db
+from core.deps import _maybe_reload, get_current_user, unlocked_vault_keys
+
+router = APIRouter(tags=["pages"])
+
+
+@router.get("/login", response_class=HTMLResponse)
+def serve_login(request: Request):
+    import importlib
+    import core.auth_pages
+    _maybe_reload(core.auth_pages)
+    from core.auth_pages import render_login_page
+    user = get_current_user(request)
+    if user:
+        return RedirectResponse(url="/app", status_code=303)
+    return HTMLResponse(content=render_login_page())
+
+@router.get("/register", response_class=HTMLResponse)
+def serve_register(request: Request):
+    import core.auth_pages
+    _maybe_reload(core.auth_pages)
+    from core.auth_pages import render_register_page
+    return HTMLResponse(content=render_register_page(lang="id"))
+
+
+@router.get("/en/register", response_class=HTMLResponse)
+def serve_register_en(request: Request):
+    import core.auth_pages
+    _maybe_reload(core.auth_pages)
+    from core.auth_pages import render_register_page
+    return HTMLResponse(content=render_register_page(lang="en"))
+
+
+@router.get("/forgot-password", response_class=HTMLResponse)
+def serve_forgot_password():
+    import core.auth_pages
+    _maybe_reload(core.auth_pages)
+    from core.auth_pages import render_forgot_password_page
+    return HTMLResponse(content=render_forgot_password_page())
+
+
+@router.get("/reset-password", response_class=HTMLResponse)
+def serve_reset_password(token: str = ""):
+    import core.auth_pages
+    _maybe_reload(core.auth_pages)
+    from core.auth_pages import render_reset_password_page
+    return HTMLResponse(content=render_reset_password_page(token=token))
+
+
+@router.get("/logout")
+def serve_logout(request: Request):
+    user = get_current_user(request)
+    if user and user.get("id"):
+        unlocked_vault_keys.pop(user["id"], None)
+    token = request.cookies.get("karivio_session")
+    if token:
+        db.delete_session(token)
+    res = RedirectResponse(url="/login", status_code=303)
+    res.delete_cookie(key="karivio_session")
+    return res
+
+@router.get("/pricing", response_class=HTMLResponse)
+def serve_pricing(request: Request, lang: str = "id"):
+    import importlib
+    import core.auth_pages
+    _maybe_reload(core.auth_pages)
+    from core.auth_pages import render_pricing_page
+    user = get_current_user(request)
+    return HTMLResponse(content=render_pricing_page(user_info=user, lang=lang))
+
+@router.get("/en/pricing", response_class=HTMLResponse)
+def serve_pricing_en(request: Request):
+    return serve_pricing(request, lang="en")
+
+@router.get("/privacy", response_class=HTMLResponse)
+@router.get("/kebijakan-privasi", response_class=HTMLResponse)
+def serve_privacy_policy(lang: str = "id"):
+    import importlib
+    import core.legal_pages
+    _maybe_reload(core.legal_pages)
+    from core.legal_pages import render_privacy_policy_page
+    return HTMLResponse(content=render_privacy_policy_page(lang=lang))
+
+@router.get("/en/privacy", response_class=HTMLResponse)
+def serve_privacy_policy_en():
+    return serve_privacy_policy(lang="en")
+
+@router.get("/terms", response_class=HTMLResponse)
+@router.get("/ketentuan-layanan", response_class=HTMLResponse)
+def serve_terms_of_service(lang: str = "id"):
+    import importlib
+    import core.legal_pages
+    _maybe_reload(core.legal_pages)
+    from core.legal_pages import render_terms_of_service_page
+    return HTMLResponse(content=render_terms_of_service_page(lang=lang))
+
+@router.get("/en/terms", response_class=HTMLResponse)
+def serve_terms_of_service_en():
+    return serve_terms_of_service(lang="en")
+
+@router.get("/blog", response_class=HTMLResponse)
+@router.get("/panduan", response_class=HTMLResponse)
+def serve_blog_index():
+    import importlib
+    import core.blog_pages
+    _maybe_reload(core.blog_pages)
+    from core.blog_pages import render_blog_index_page
+    return HTMLResponse(content=render_blog_index_page())
+
+@router.get("/blog/{slug}", response_class=HTMLResponse)
+def serve_blog_post(slug: str):
+    import importlib
+    import core.blog_pages
+    _maybe_reload(core.blog_pages)
+    from core.blog_pages import get_article_by_slug, render_blog_detail_page, ARTICLES
+    article = get_article_by_slug(slug)
+    if not article:
+        raise HTTPException(status_code=404, detail="Artikel blog tidak ditemukan.")
+    related = [a for a in ARTICLES if a["slug"] != slug][:3]
+    return HTMLResponse(content=render_blog_detail_page(article, related))
+
+@router.get("/sitemap.xml")
+def serve_sitemap():
+    from core.blog_pages import ARTICLES
+    from fastapi.responses import Response
+    base = settings.public_base_url
+    xml_lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        f'  <url><loc>{base}/</loc><priority>1.0</priority><changefreq>weekly</changefreq></url>',
+        f'  <url><loc>{base}/en</loc><priority>1.0</priority><changefreq>weekly</changefreq></url>',
+        f'  <url><loc>{base}/pricing</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
+        f'  <url><loc>{base}/en/pricing</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
+        f'  <url><loc>{base}/blog</loc><priority>0.9</priority><changefreq>daily</changefreq></url>',
+        f'  <url><loc>{base}/terms</loc><priority>0.5</priority><changefreq>yearly</changefreq></url>',
+        f'  <url><loc>{base}/privacy</loc><priority>0.5</priority><changefreq>yearly</changefreq></url>'
+    ]
+    for a in ARTICLES:
+        xml_lines.append(f'  <url><loc>{base}/blog/{a["slug"]}</loc><priority>0.8</priority><changefreq>weekly</changefreq></url>')
+    xml_lines.append('</urlset>')
+    return Response(content="\n".join(xml_lines), media_type="application/xml")
+
+@router.get("/robots.txt")
+def serve_robots_txt():
+    from fastapi.responses import PlainTextResponse
+    base = settings.public_base_url
+    robots = f"""User-agent: *
+Allow: /
+Allow: /blog
+Allow: /blog/*
+Allow: /pricing
+Allow: /terms
+Allow: /privacy
+Disallow: /app
+Disallow: /api/
+
+Sitemap: {base}/sitemap.xml
+"""
+    return PlainTextResponse(content=robots)
+
+@router.get("/download/karivio-extension.zip")
+@router.get("/download/extension")
+def serve_extension_download():
+    zip_path = os.path.join(BASE_DIR, "karivio-extension-v2.0.0.zip")
+    if not os.path.exists(zip_path):
+        raise HTTPException(status_code=404, detail="File ekstensi belum tersedia.")
+    ver = "2.3.0"
+    manifest_path = os.path.join(BASE_DIR, "extension", "manifest.json")
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as mf:
+            ver = json.load(mf).get("version", ver)
+    except Exception:
+        pass
+    return FileResponse(
+        zip_path,
+        media_type="application/zip",
+        filename=f"karivio-extension-v{ver}.zip"
+    )
+
+
+@router.get("/download/karivio-extension-firefox.zip")
+@router.get("/download/extension-firefox")
+def serve_firefox_extension_download():
+    zip_path = os.path.join(BASE_DIR, "karivio-extension-firefox.zip")
+    if not os.path.exists(zip_path):
+        raise HTTPException(status_code=404, detail="File ekstensi Firefox belum tersedia.")
+    ver = "2.4.0"
+    manifest_path = os.path.join(BASE_DIR, "extension", "manifest.json")
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as mf:
+            ver = json.load(mf).get("version", ver)
+    except Exception:
+        pass
+    return FileResponse(
+        zip_path,
+        media_type="application/zip",
+        filename=f"karivio-extension-firefox-v{ver}.zip"
+    )
+
+@router.get("/", response_class=HTMLResponse)
+def serve_home(request: Request, view: Optional[str] = None, lang: str = "id"):
+    import importlib
+    import core.landing_page
+    import core.dashboard_page
+    _maybe_reload(core.landing_page)
+    _maybe_reload(core.dashboard_page)
+    from core.landing_page import get_landing_page_html
+    from core.dashboard_page import get_dashboard_html
+    if view == "app":
+        user = get_current_user(request)
+        if not user:
+            return RedirectResponse(url="/login?redirect=/app", status_code=303)
+        return HTMLResponse(content=get_dashboard_html(user=user))
+    return HTMLResponse(content=get_landing_page_html(lang=lang))
+
+@router.get("/en", response_class=HTMLResponse)
+def serve_home_en(request: Request, view: Optional[str] = None):
+    return serve_home(request, view=view, lang="en")
+
+@router.get("/app", response_class=HTMLResponse)
+@router.get("/dashboard", response_class=HTMLResponse)
+def serve_app_view(request: Request):
+    import importlib
+    import core.dashboard_page
+    _maybe_reload(core.dashboard_page)
+    from core.dashboard_page import get_dashboard_html
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/login?redirect=/app", status_code=303)
+    return HTMLResponse(
+        content=get_dashboard_html(user=user),
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0"
+        }
+    )

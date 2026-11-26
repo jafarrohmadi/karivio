@@ -1,0 +1,99 @@
+{
+  "manifest_version": 3,
+  "name": "Karivio — Auto Apply & AI Job Copilot",
+  "version": "2.4.0",
+  "description": "Otomatisasi pengisian formulir lamaran kerja di LinkedIn Easy Apply, JobStreet, dan Glints secara lokal dari browser Anda.",
+  "homepage_url": "http://localhost:8000",
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_title": "Buka Karivio Side Panel"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "permissions": [
+    "activeTab",
+    "storage",
+    "tabs",
+    "sidePanel",
+    "alarms",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*",
+    "*://*.linkedin.com/*",
+    "*://*.jobstreet.co.id/*",
+    "*://*.jobstreet.com/*",
+    "*://*.glints.com/*",
+    "*://*.greenhouse.io/*",
+    "*://*.lever.co/*",
+    "*://*.myworkdayjobs.com/*",
+    "*://*.smartrecruiters.com/*",
+    "*://*.workable.com/*",
+    "*://*.ashbyhq.com/*",
+    "*://*.bamboohr.com/*",
+    "*://*.kalibrr.com/*",
+    "*://*.dealls.com/*",
+    "*://docs.google.com/*",
+    "*://script.google.com/*",
+    "*://*.googleusercontent.com/*",
+    "*://*.tally.so/*",
+    "*://*.typeform.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.linkedin.com/*",
+        "*://*.jobstreet.co.id/*",
+        "*://*.jobstreet.com/*",
+        "*://*.glints.com/*",
+        "*://*.greenhouse.io/*",
+        "*://*.lever.co/*",
+        "*://*.myworkdayjobs.com/*",
+        "*://*.smartrecruiters.com/*",
+        "*://*.workable.com/*",
+        "*://*.ashbyhq.com/*",
+        "*://*.bamboohr.com/*",
+        "*://*.kalibrr.com/*",
+        "*://*.dealls.com/*",
+        "*://docs.google.com/forms/*",
+        "*://*.tally.so/*",
+        "*://*.typeform.com/*",
+        "http://localhost:8000/*",
+        "http://127.0.0.1:8000/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "*://script.google.com/*",
+        "*://*.googleusercontent.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true,
+      "run_at": "document_end"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+# Ignore git and IDE config
+.git
+.idea
+.vscode
+.DS_Store
+
+# Ignore Python virtual environments and caches
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Ignore SQLite databases (migrated to PostgreSQL)
+*.db
+*.db-journal
+*.db-wal
+applied_jobs.db*
+
+# Ignore screenshots, evidence and tests outputs
+test_screenshots/
+flow_evidence/
+*.log
+*.tmp
+
+# Ignore build artifacts
+dist/
+build/
+*.egg-info/

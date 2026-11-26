@@ -1,0 +1,37 @@
+# Python & Virtualenv
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Environment & Secrets
+.env
+.env.*
+*.pem
+*.key
+*credentials.json
+*secret.json
+*secret.yaml
+*secret.yml
+
+# Local Runtime Data & Artifacts
+*.db
+*.sqlite3
+browser_profile/
+uploads/
+generated_forms/
+test_screenshots/
+promo/
+voice_samples/
+config.json
+profile_data.json
+profiles_store.json
+qa_knowledge_base.json
+data/cv_variants.json
+*.xlsx
+*.mp4
+*.zip
+.idea/
+.DS_Store

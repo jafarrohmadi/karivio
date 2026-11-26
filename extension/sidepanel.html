@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Karivio — Auto Apply Side Panel</title>
+  <style>
+    :root {
+      --bg: #F8F9FC;
+      --surface: #FFFFFF;
+      --surface-muted: #F4F5FA;
+      --border: #ECEEF5;
+      --border-strong: #DCE1EE;
+      --text: #111827;
+      --text-muted: #6B7280;
+      --primary: #5B4DFB;
+      --primary-hover: #4A3CE8;
+      --primary-soft: #F3F2FF;
+      --primary-soft-border: #DDD6FE;
+      --primary-soft-text: #5B4DFB;
+      --danger: #DC2626;
+      --danger-hover: #B91C1C;
+      --danger-soft: #FEF2F2;
+      --danger-soft-border: #FECACA;
+      --success: #059669;
+      --success-soft: #ECFDF5;
+      --success-soft-border: #A7F3D0;
+      --warn-bg: #FFFBEB;
+      --warn-border: #FCD34D;
+      --warn-text: #B45309;
+      --shadow: 0 1px 3px rgba(17, 24, 39, 0.05);
+    }
+    [data-theme="dark"] {
+      --bg: #0B1120;
+      --surface: #111827;
+      --surface-muted: #1E293B;
+      --border: #1F2937;
+      --border-strong: #334155;
+      --text: #F8FAFC;
+      --text-muted: #94A3B8;
+      --primary: #6D5DFB;
+      --primary-hover: #5B4DFB;
+      --primary-soft: rgba(91, 77, 251, 0.16);
+      --primary-soft-border: rgba(109, 93, 251, 0.38);
+      --primary-soft-text: #A5B4FC;
+      --danger-soft: rgba(220, 38, 38, 0.15);
+      --danger-soft-border: rgba(248, 113, 113, 0.35);
+      --success-soft: rgba(5, 150, 105, 0.16);
+      --success-soft-border: rgba(52, 211, 153, 0.35);
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-border: rgba(251, 191, 36, 0.4);
+      --warn-text: #FCD34D;
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    .theme-btn { width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; transition: all 0.15s; }
+    .theme-btn:hover { border-color: var(--primary); background: var(--primary-soft); }
+
+    .role-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
+    .role-chip { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--surface-muted); color: var(--text-muted); border: 1px solid var(--border-strong); cursor: pointer; transition: all 0.15s; }
+    .role-chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+    .role-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px; font-size: 13px; min-width: 310px; min-height: 100vh; display: flex; flex-direction: column; overflow-y: auto; -webkit-font-smoothing: antialiased; }
+
+    /* Header */
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .logo { width: 28px; height: 28px; background: var(--primary); color: #fff; font-weight: 900; font-size: 12px; display: flex; align-items: center; justify-content: center; border-radius: 8px; letter-spacing: -0.5px; }
+    .brand-title { font-weight: 800; font-size: 15px; color: var(--text); letter-spacing: -0.3px; }
+    .brand-tag { font-size: 9px; font-weight: 800; background: var(--primary-soft); color: var(--primary-soft-text); border: 1px solid var(--primary-soft-border); padding: 2px 6px; border-radius: 5px; text-transform: uppercase; letter-spacing: 0.4px; }
+
+    .status-badge { font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+    .status-online { background: var(--success-soft); color: var(--success); border: 1px solid var(--success-soft-border); }
+    .status-offline { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-soft-border); }
+
+    /* Cards */
+    .card, .hero-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px; margin-bottom: 11px; box-shadow: var(--shadow); }
+    .label { font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Auth View */
+    .auth-title { font-size: 14px; font-weight: 800; color: var(--text); margin-bottom: 3px; }
+    .auth-subtitle { font-size: 11px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.45; }
+    .form-group { margin-bottom: 9px; }
+    .form-label { display: block; font-size: 10px; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.35px; }
+    .form-input, .form-select { width: 100%; padding: 8px 10px; font-size: 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
+    .form-input:focus, .form-select:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18); }
+
+    .btn-login { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 800; cursor: pointer; transition: background 0.15s; margin-top: 6px; }
+    .btn-login:hover { background: var(--primary-hover); }
+    .btn-demo { width: 100%; background: var(--primary-soft); color: var(--primary-soft-text); border: 1px solid var(--primary-soft-border); border-radius: 8px; padding: 7px; font-size: 11px; font-weight: 700; cursor: pointer; margin-top: 6px; transition: opacity 0.15s; }
+    .btn-demo:hover { opacity: 0.9; }
+
+    /* Hero Autopilot */
+    .hero-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .hero-slogan { font-size: 10px; font-weight: 800; color: var(--primary); text-transform: uppercase; letter-spacing: 0.6px; }
+    .hero-title { font-size: 14px; font-weight: 800; color: var(--text); line-height: 1.25; }
+
+    .platform-row { display: flex; align-items: center; justify-content: space-between; background: var(--surface-muted); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 11px; margin-bottom: 10px; }
+    .plat-pill { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 6px; letter-spacing: 0.2px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 8px; }
+    .field-mini label { display: block; font-size: 9.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.35px; margin-bottom: 3px; }
+    .field-mini input, .field-mini select { width: 100%; padding: 7px 9px; font-size: 11.5px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); outline: none; }
+    .field-mini input:focus, .field-mini select:focus { border-color: var(--primary); }
+
+    /* Autopilot Control Button */
+    .btn-run { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 9px; padding: 11px 12px; font-size: 12px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.15s; }
+    .btn-run:hover { background: var(--primary-hover); transform: translateY(-1px); }
+    .btn-run.running { background: var(--danger); }
+    .btn-run.running:hover { background: var(--danger-hover); }
+
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; display: none; animation: pulse 1.2s infinite; }
+    .btn-run.running .live-dot { display: inline-block; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.75); }
+    }
+
+    .session-bar-wrap { margin-top: 9px; display: none; }
+    .session-bar-wrap.active { display: block; }
+    .session-bar-meta { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
+    .runner-status-box { font-size: 11px; font-weight: 500; color: var(--text-muted); text-align: center; margin-top: 8px; line-height: 1.4; }
+
+    /* Candidate Pill */
+    .candidate-pill { background: var(--surface-muted); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .candidate-name { font-weight: 700; font-size: 12px; color: var(--text); display: flex; align-items: center; gap: 6px; }
+    .candidate-spec { font-size: 10px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+
+    /* Progress Bar */
+    .progress-bar { width: 100%; height: 6px; background: var(--surface-muted); border-radius: 999px; overflow: hidden; margin-top: 5px; }
+    .progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s ease; border-radius: 999px; }
+
+    /* HITL Prompt (Action Center) */
+    .hitl-alert { background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 10px; padding: 12px; margin-bottom: 11px; }
+    .hitl-title { font-weight: 800; color: var(--warn-text); font-size: 11px; margin-bottom: 5px; display: flex; align-items: center; gap: 6px; }
+
+    /* Live Feed */
+    .feed { flex: 1; overflow-y: auto; max-height: 155px; font-size: 11px; background: var(--surface-muted); border: 1px solid var(--border); border-radius: 8px; padding: 6px; }
+    .feed-item { padding: 6px 8px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .feed-item:last-child { margin-bottom: 0; }
+    .feed-item.success { border-left: 3px solid var(--success); }
+    .feed-item.skip { border-left: 3px solid var(--text-muted); }
+
+    .btn-dashboard { width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px; padding: 8px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; text-decoration: none; text-align: center; transition: background 0.15s; }
+    .btn-dashboard:hover { background: var(--surface-muted); }
+
+    .btn-logout { background: none; border: none; color: var(--text-muted); font-size: 10.5px; font-weight: 700; cursor: pointer; text-decoration: underline; margin-top: 7px; text-align: center; width: 100%; }
+    .btn-logout:hover { color: var(--danger); }
+
+    .toast { display: none; padding: 8px 12px; font-size: 11px; font-weight: 700; text-align: center; border-radius: 8px; margin-top: 8px; }
+    .toast.success { display: block; background: var(--success-soft); color: var(--success); border: 1px solid var(--success-soft-border); }
+    .toast.error { display: block; background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-soft-border); }
+    svg.ic { width: 14px; height: 14px; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="brand">
+      <div class="logo">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14"/><path d="M17 6l-7 6 7 7"/><path d="M13 6h4v4"/></svg>
+      </div>
+      <div class="brand-title">Karivio</div>
+      <span class="brand-tag">Copilot</span>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="btn-theme-toggle" class="theme-btn" title="Ganti Mode Terang / Gelap" aria-label="Ganti Tema">🌙</button>
+      <span id="backend-status" class="status-badge status-online">
+        <span class="status-dot"></span><span>Online</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- AUTH / LOGIN VIEW -->
+  <div id="auth-view" class="card" style="display: none;">
+    <div class="auth-title">Masuk ke Karivio Copilot</div>
+    <div class="auth-subtitle">Hubungkan ekstensi dengan akun Karivio Anda untuk mengaktifkan autofill &amp; autopilot.</div>
+
+    <form id="form-widget-login">
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" id="widget-login-email" class="form-input" placeholder="Masukkan email Anda" required value="">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Kata Sandi</label>
+        <input type="password" id="widget-login-password" class="form-input" placeholder="Kata sandi" required value="">
+      </div>
+      <button type="submit" id="btn-widget-login" class="btn-login">Masuk Sekarang</button>
+      <button type="button" id="btn-fill-demo" class="btn-demo">Gunakan Akun Demo (Alex Morgan)</button>
+    </form>
+  </div>
+
+  <!-- MAIN DASHBOARD VIEW -->
+  <div id="dashboard-view" style="display: none; flex-direction: column; flex: 1;">
+
+    <!-- HERO CARD (AUTOPILOT RUNNER) -->
+    <div class="hero-card">
+      <div class="hero-top">
+        <div>
+          <div class="hero-slogan">We Apply. You Interview.</div>
+          <div class="hero-title">Autopilot Lamaran Kerja</div>
+        </div>
+      </div>
+
+      <div class="platform-row">
+        <span style="color: var(--text-muted); font-weight: 600;">Tab Aktif:</span>
+        <span id="platform-badge" class="plat-pill" style="background: var(--border); color: var(--text);">Memindai...</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="field-mini">
+          <label for="autopilot-keyword">Posisi Target</label>
+          <input type="text" id="autopilot-keyword" placeholder="Ketik / pilih posisi...">
+        </div>
+        <div class="field-mini">
+          <label for="autopilot-location">Area / Lokasi</label>
+          <input type="text" id="autopilot-location" placeholder="mis. Jakarta Selatan, Tangerang" value="Jakarta Raya">
+        </div>
+      </div>
+      <div id="target-role-chips" class="role-chips"></div>
+      <div id="area-chips" class="role-chips" style="margin-top: -2px;">
+        <button type="button" class="role-chip area-chip" data-area="Jakarta Raya">Jakarta Raya</button>
+        <button type="button" class="role-chip area-chip" data-area="Jakarta Selatan">Jaksel</button>
+        <button type="button" class="role-chip area-chip" data-area="Jakarta Pusat">Jakpus</button>
+        <button type="button" class="role-chip area-chip" data-area="Jakarta Barat">Jakbar</button>
+        <button type="button" class="role-chip area-chip" data-area="Tangerang">Tangerang</button>
+        <button type="button" class="role-chip area-chip" data-area="Bekasi">Bekasi</button>
+        <button type="button" class="role-chip area-chip" data-area="Bandung">Bandung</button>
+        <button type="button" class="role-chip area-chip" data-area="Surabaya">Surabaya</button>
+        <button type="button" class="role-chip area-chip" data-area="Remote">Remote</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--text-muted);margin-bottom:9px;cursor:pointer;user-select:none;">
+        <input type="checkbox" id="autopilot-strict-area" checked style="accent-color:var(--primary);width:13px;height:13px;cursor:pointer;">
+        <span>Filter ketat sesuai area (lewati lowongan di luar area)</span>
+      </label>
+
+      <div class="grid-2" style="margin-bottom: 10px;">
+        <div class="field-mini">
+          <label for="autopilot-platform">Portal</label>
+          <select id="autopilot-platform">
+            <option value="jobstreet">JobStreet ID</option>
+            <option value="linkedin">LinkedIn Jobs</option>
+            <option value="glints">Glints ID</option>
+          </select>
+        </div>
+        <div class="field-mini">
+          <label for="autopilot-max">Batas Sesi</label>
+          <select id="autopilot-max">
+            <option value="5">5 Lamaran</option>
+            <option value="10" selected>10 Lamaran</option>
+            <option value="20">20 Lamaran</option>
+            <option value="30">30 Lamaran</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="btn-toggle-autoapply" class="btn-run">
+        <span class="live-dot"></span>
+        <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <span id="btn-toggle-label">MULAI AUTOPILOT</span>
+      </button>
+
+      <div id="session-bar-wrap" class="session-bar-wrap">
+        <div class="session-bar-meta">
+          <span>Progres Sesi</span>
+          <span id="session-progress-text">0 / 10</span>
+        </div>
+        <div class="progress-bar">
+          <div id="session-progress-fill" class="progress-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div id="runner-status" class="runner-status-box">
+        Atur posisi &amp; lokasi, lalu tekan Mulai. Karivio akan membuka portal dan melamar otomatis.
+      </div>
+    </div>
+
+    <!-- ACTION CENTER (HITL UNANSWERED QUESTION PROMPT) -->
+    <div id="hitl-box" class="hitl-alert" style="display: none;">
+      <div class="hitl-title">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Action Center: Perlu Konfirmasi
+      </div>
+      <p id="hitl-q-text" style="font-size: 11px; font-weight: 600; color: var(--text); margin-bottom: 6px; line-height: 1.4;">
+        Pertanyaan screening rekruter...
+      </p>
+      <div style="display: flex; gap: 5px; margin-bottom: 6px;">
+        <input type="text" id="hitl-answer-input" placeholder="Jawaban atau klik Auto-Draft..." class="form-input" style="padding: 6px 8px; font-size: 11px;">
+        <button id="btn-hitl-ai-draft" style="background: var(--primary-soft); color: var(--primary-soft-text); border: 1px solid var(--primary-soft-border); border-radius: 7px; padding: 6px 10px; font-size: 10px; font-weight: 800; cursor: pointer; white-space: nowrap;">
+          Auto-Draft
+        </button>
+      </div>
+      <button id="btn-hitl-submit" style="width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 7px; padding: 7px; font-size: 11px; font-weight: 800; cursor: pointer;">
+        Tandai Selesai &amp; Lanjutkan
+      </button>
+    </div>
+
+    <!-- CANDIDATE PROFILE & ANTI-BAN SHIELD -->
+    <div class="card">
+      <div class="label">
+        <span>Kandidat Aktif</span>
+        <span id="ai-model-tag" style="color: var(--primary); font-weight: 700;">Copilot Aktif</span>
+      </div>
+      <div class="candidate-pill">
+        <div style="min-width: 0;">
+          <div id="candidate-name" class="candidate-name">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span id="candidate-name-text">Memuat profil...</span>
+          </div>
+          <div id="candidate-role" class="candidate-spec">Menghubungkan ke Karivio...</div>
+        </div>
+        <span id="candidate-tier-badge" class="brand-tag" style="flex-shrink: 0;">STANDAR</span>
+      </div>
+
+      <div style="margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; font-size: 10.5px;">
+          <span style="color: var(--text-muted); font-weight: 600;">Kuota Anti-Ban Harian</span>
+          <span id="safety-count" style="font-weight: 800; color: var(--text);">0 / 30 Lamaran</span>
+        </div>
+        <div class="progress-bar">
+          <div id="safety-progress" class="progress-fill" style="width: 0%;"></div>
+        </div>
+        <div id="portal-quota-split" style="font-size: 10px; font-weight: 700; color: var(--text-muted); margin-top: 6px; display: flex; justify-content: space-between; gap: 4px;">
+          <span>JS 0/20</span><span>LI 0/10</span><span>GL 0/10</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE ACTIVITY FEED -->
+    <div class="card" style="flex: 1; display: flex; flex-direction: column;">
+      <div class="label">
+        <span>Aktivitas Lamaran</span>
+        <span id="applied-session-count" style="color: var(--success); font-weight: 800;">0 Terkirim</span>
+      </div>
+      <div id="activity-feed" class="feed">
+        <div style="text-align: center; color: var(--text-muted); padding: 18px 8px; font-size: 11px;">
+          Belum ada lamaran pada sesi ini.
+        </div>
+      </div>
+    </div>
+
+    <a href="http://localhost:8000/app" target="_blank" class="btn-dashboard">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      Buka CRM Tracker &amp; Dashboard
+    </a>
+    <button type="button" id="btn-widget-logout" class="btn-logout">Ganti Akun / Keluar</button>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

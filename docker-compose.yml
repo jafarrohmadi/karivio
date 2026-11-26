@@ -1,0 +1,61 @@
+services:
+  # ---- 1. PostgreSQL Database Service ----
+  postgres:
+    image: postgres:16-alpine
+    container_name: karivio-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-karivio_user}
+      POSTGRES_DB: ${DB_NAME:-karivio}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-karivio_db_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-karivio_user} -d ${DB_NAME:-karivio}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ---- 2. Karivio AI SaaS Core Web Service ----
+  karivio-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: karivio-app:latest
+    container_name: karivio-app
+    restart: unless-stopped
+    working_dir: /app
+    entrypoint: ["./docker-entrypoint.sh"]
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: 8000
+      ENVIRONMENT: development
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${DB_NAME:-karivio}
+      POSTGRES_USER: ${DB_USER:-karivio_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-karivio_db_password}
+      # Application Settings
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      ADMIN_KEY: ${ADMIN_KEY:-admin-secret-key}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-*}
+      EXTENSION_ID: ${EXTENSION_ID:-}
+    volumes:
+      - uploads_data:/app/uploads
+      - forms_data:/app/generated_forms
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+    driver: local
+  uploads_data:
+    driver: local
+  forms_data:
+    driver: local
