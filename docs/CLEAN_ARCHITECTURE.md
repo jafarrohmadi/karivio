@@ -81,3 +81,12 @@ Semua fitur sudah dimigrasi. Catatan pembagian peran folder lama:
 - **Hak hapus data (UU PDP)**: `delete_user_account_and_data` menghapus semua baris milik user, termasuk `password_resets`. Kunci Trial tetap ada
   agar trial tidak bisa diklaim ulang, tetapi nomor WhatsApp hanya disimpan sebagai hash bergaram (`CLAIM_HASH_SALT`) dan `user_id`-nya diganti
   `deleted`. Log `ACCOUNT_DELETED` hanya memuat referensi anonim (`domain.auth.anonymous_reference`), tanpa nama, email, atau id.
+
+## CI dan dependensi
+
+- `.github/workflows/ci.yml` berjalan di setiap push ke `main` dan pull request: Python 3.11 (sama dengan Dockerfile),
+  layanan PostgreSQL 16 dan Redis 7, lalu `make check`, `make test-unit`, `make test-integration`, dan `make test-e2e`
+  (server dijalankan dengan Redis; job gagal bila log server memuat traceback).
+- `requirements.txt` berisi batas minimum; `requirements.lock` mengunci semua paket ke versi yang sudah teruji.
+  Docker dan CI memasang dari `requirements.lock`. Setelah mengubah `requirements.txt`, buat ulang dengan:
+  `uv pip compile requirements.txt --python-version 3.11 --python-platform x86_64-unknown-linux-gnu -o requirements.lock`
