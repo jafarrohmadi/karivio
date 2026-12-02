@@ -9,6 +9,7 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from core.config import settings
 from contextlib import asynccontextmanager
@@ -76,6 +77,23 @@ for _router in (
     pages_router,
 ):
     app.include_router(_router)
+
+
+class _PublicAssets(StaticFiles):
+    """Public landing images only; other files under static/ (e.g. the Excel template) stay private."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=86400"
+        return response
+
+
+app.mount(
+    "/static/landing",
+    _PublicAssets(directory=os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "landing")),
+    name="landing-assets",
+)
 
 
 def main():

@@ -41,3 +41,6 @@ founder/
 
 # Keep Kiro specs, steering & hooks visible for Kiroween judges
 !.kiro/
+
+# Local scratch (screenshots, before/after renders)
+tmp/

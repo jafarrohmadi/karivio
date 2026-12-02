@@ -93,3 +93,182 @@ def test_dashboard_only_auto_generates_interview_prep_for_plans_that_include_it(
     assert "const USER_CAN_INTERVIEW_AI = false;" in free
     assert "const USER_CAN_INTERVIEW_AI = true;" in paid
     assert "!interviewPrepInitialized && USER_CAN_INTERVIEW_AI" in free
+
+
+# --- Landing page weight and public assets ---------------------------------
+
+def _landing_pages():
+    from core import landing_page, landing_page_en
+    return {"id": landing_page.render_landing_page("id"), "en": landing_page_en.render_landing_page_en()}
+
+
+def test_landing_html_stays_light():
+    for lang, html in _landing_pages().items():
+        assert len(html.encode()) < 150_000, f"landing-{lang} is {len(html.encode())} bytes"
+
+
+def test_landing_has_no_large_inline_raster_images():
+    for lang, html in _landing_pages().items():
+        for m in re.finditer(r"data:image/(?:jpeg|png|webp);base64,([A-Za-z0-9+/=]+)", html):
+            assert len(m.group(1)) < 5_000, f"landing-{lang}: inline raster image over 5 KB"
+
+
+def test_landing_images_point_to_existing_files():
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    for lang, html in _landing_pages().items():
+        srcs = re.findall(r'src="(/static/landing/[^"]+)"', html)
+        assert len(srcs) == 4, f"landing-{lang}: expected 4 screenshots, got {len(srcs)}"
+        for src in srcs:
+            assert os.path.isfile(os.path.join(root, src.lstrip("/"))), src
+
+
+def test_landing_does_not_load_inter_font():
+    for lang, html in _landing_pages().items():
+        assert "family=Inter" not in html, lang
+
+
+def _asgi_get(app, path):
+    import asyncio
+
+    async def run():
+        sent = []
+        scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
+                 "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"",
+                 "headers": [(b"host", b"testserver")], "client": ("127.0.0.1", 1), "server": ("testserver", 80)}
+
+        messages = [{"type": "http.request", "body": b"", "more_body": False}]
+
+        async def receive():
+            return messages.pop(0) if messages else {"type": "http.disconnect"}
+
+        async def send(message):
+            sent.append(message)
+
+        await app(scope, receive, send)
+        start = next(m for m in sent if m["type"] == "http.response.start")
+        return start["status"], {k.decode().lower(): v.decode() for k, v in start["headers"]}
+
+    return asyncio.run(run())
+
+
+def test_static_landing_route_serves_images_with_cache_and_hides_other_static_files():
+    from server import app
+    status, headers = _asgi_get(app, "/static/landing/tracker-id.webp")
+    assert status == 200
+    assert headers["content-type"] == "image/webp"
+    assert "max-age" in headers["cache-control"]
+    assert _asgi_get(app, "/static/templates/Formulir_Biodata_Pelamar_Karivio.xlsx")[0] == 404
+    assert _asgi_get(app, "/static/landing/../templates/Formulir_Biodata_Pelamar_Karivio.xlsx")[0] == 404
+
+
+# --- Landing hero: tagline, copy language, phone flow ----------------------
+
+def test_landing_keeps_the_brand_tagline_in_the_hero_h1():
+    for lang, html in _landing_pages().items():
+        assert re.search(r"<h1>We Apply\. <span>You Interview\.</span></h1>", html), lang
+
+
+def test_landing_hero_subtitle_matches_page_language():
+    pages = _landing_pages()
+    assert "We help you land your dream job faster" not in pages["id"]
+    assert "Karivio mengisi dan mengirim lamaran" in pages["id"]
+    assert "Karivio fills in and submits applications" in pages["en"]
+
+
+def test_landing_hero_has_one_primary_and_one_secondary_cta():
+    pages = _landing_pages()
+    assert "Coba Gratis 7 Hari" in pages["id"] and "Try Free for 7 Days" in pages["en"]
+    for lang, html in pages.items():
+        hero = html[html.index('class="hc-btns"'):html.index('class="hc-bezel"')]
+        assert len(re.findall(r'<a href="[^"]*" class="btn btn-(?:primary|ghost)"', hero)) == 2, lang
+
+
+def test_landing_hero_has_no_scenery_backdrop():
+    for lang, html in _landing_pages().items():
+        assert "hero-scenery" not in html and "hero-orb" not in html and "scenery-sky-svg" not in html, lang
+
+
+def test_landing_offers_laptop_hint_and_share_buttons_for_phone_visitors():
+    for lang, html in _landing_pages().items():
+        assert "hc-device-note" in html and "js-share-wa" in html and "js-copy-link" in html, lang
+    assert "location.origin + '/register'" in _landing_pages()["id"]
+    assert "location.origin + '/en/register'" in _landing_pages()["en"]
+
+
+def test_landing_keeps_login_button_visible_on_tablets():
+    for lang, html in _landing_pages().items():
+        assert ".nav-island-container .nav-actions .btn-ghost { display: none; }" not in html, lang
+
+
+# --- Landing nav and hero simulator ----------------------------------------
+
+def test_landing_nav_has_scrollspy_and_accessible_menu_toggle():
+    for lang, html in _landing_pages().items():
+        assert ".nav-link.is-active" in html and "aria-current" in html, lang
+        assert 'aria-expanded="false" aria-controls="mobileMenu"' in html, lang
+        assert "e.key === 'Escape'" in html and "closest('#topNav')" in html, lang
+
+
+def test_landing_scrollspy_targets_exist_in_the_page():
+    for lang, html in _landing_pages().items():
+        nav = html[html.index('<nav class="nav-links"'):html.index("</nav>")]
+        for target in re.findall(r'href="#([^"]+)"', nav):
+            assert f'id="{target}"' in html, f"{lang}: nav link #{target} has no section"
+
+
+def test_landing_hero_simulator_has_no_laser_and_keeps_counter_in_sync():
+    for lang, html in _landing_pages().items():
+        assert "hc-laser" not in html and "hcScan" not in html, lang
+        assert html.count("sent = HC_PORTALS[") == 2, lang
+
+
+# --- Landing cleanup --------------------------------------------------------
+
+def _landing_css(html):
+    return re.sub(r"/\*.*?\*/", "", re.search(r"<style>(.*?)</style>", html, re.S).group(1), flags=re.S)
+
+
+def test_landing_css_braces_are_balanced():
+    for lang, html in _landing_pages().items():
+        css = _landing_css(html)
+        assert css.count("{") == css.count("}"), lang
+
+
+def test_landing_css_classes_that_the_page_toggles_at_runtime_still_exist():
+    for lang, html in _landing_pages().items():
+        css = _landing_css(html)
+        for cls in ("hc-filling", "hc-ok", "hc-ai", "is-new", "just-done", "type-caret", "is-active", "is-open", "revealed", "will-reveal"):
+            assert f".{cls}" in css, f"{lang}: .{cls} lost its CSS"
+
+
+def test_landing_has_no_dead_simulator_code_or_hero_scenery_css():
+    for lang, html in _landing_pages().items():
+        for dead in ("simFeeds", "switchSimTab", ".sim-feed", ".hero-grid", ".hero-orb", ".scenery-sky-svg"):
+            assert dead not in html, f"{lang}: {dead}"
+
+
+def test_landing_referral_section_has_no_inline_styles():
+    for lang, html in _landing_pages().items():
+        section = re.search(r'<section id="referral".*?</section>', html, re.S).group(0)
+        assert "style=" not in section and "!important" not in section, lang
+
+
+def test_landing_marquee_label_does_not_read_as_a_partnership_claim():
+    pages = _landing_pages()
+    assert "Lowongan dari perusahaan seperti" in pages["id"] and "Pengguna kami melamar" not in pages["id"]
+    assert "Jobs from companies like" in pages["en"] and "Our users apply to companies" not in pages["en"]
+
+
+# --- Landing: no decorative backdrops, final CTA goes to sign-up ------------
+
+def test_landing_has_no_decorative_scenery_anywhere():
+    for lang, html in _landing_pages().items():
+        for dead in ("sec-scenery", "cta-scenery", "hero-scenery", "SCENIC", "bentoHalo", "ctaMoonHalo"):
+            assert dead not in html, f"{lang}: {dead}"
+
+
+def test_landing_final_cta_sends_new_visitors_to_register_not_login():
+    pages = _landing_pages()
+    assert re.search(r'<a href="/register" class="btn btn-primary btn-lg">', pages["id"])
+    assert re.search(r'<a href="/en/register" class="btn btn-primary btn-lg">', pages["en"])
