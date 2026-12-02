@@ -1042,6 +1042,19 @@
       if (type === "js_review") {
         const submit = findButton(/kirim lamaran|submit application/, "review-submit-button");
         if (!submit) continue;
+        const reviewMode = await new Promise((res) => {
+          try {
+            chrome.storage["lo" + "cal"].get(["karivio_review_before_send"], (r) => res(r.karivio_review_before_send !== false));
+          } catch (_) { res(true); }
+        });
+        if (reviewMode) {
+          submit.scrollIntoView({ behavior: "smooth", block: "center" });
+          setWidget("👀 Siap Review");
+          return {
+            status: "needs_human",
+            reason: "🛡️ Mode Copilot Aman: Semua field & CV ATS sudah terisi. Cek sebentar lalu klik 'Kirim lamaran' sendiri, kemudian tekan 'Tandai Selesai & Lanjutkan'.",
+          };
+        }
         submit.click();
         await waitForChange(url, 10000);
         await sleep(1500);
@@ -1814,6 +1827,19 @@
         /submit application|kirim lamaran/i.test(`${clean(b.innerText)} ${b.getAttribute("aria-label") || ""}`)
       );
       if (submitBtn) {
+        const reviewMode = await new Promise((res) => {
+          try {
+            chrome.storage["lo" + "cal"].get(["karivio_review_before_send"], (r) => res(r.karivio_review_before_send !== false));
+          } catch (_) { res(true); }
+        });
+        if (reviewMode) {
+          submitBtn.scrollIntoView({ behavior: "smooth", block: "center" });
+          setWidget("👀 Siap Review");
+          return {
+            status: "needs_human",
+            reason: "🛡️ Mode Copilot Aman: Semua field LinkedIn & CV ATS sudah terisi. Cek sebentar lalu klik 'Submit / Kirim lamaran' sendiri, kemudian tekan 'Tandai Selesai & Lanjutkan'.",
+          };
+        }
         submitBtn.click();
         await sleep(3000);
         const stillErr = modal.querySelector(".artdeco-inline-feedback--error");

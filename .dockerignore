@@ -4,6 +4,18 @@
 .vscode
 .DS_Store
 
+# Ignore environment files, keys, and local secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials.json
+*secret.json
+*secret.yaml
+*secret.yml
+
 # Ignore Python virtual environments and caches
 venv/
 .venv/
@@ -14,17 +26,35 @@ __pycache__/
 *.pyd
 .pytest_cache/
 
-# Ignore SQLite databases (migrated to PostgreSQL)
+# Ignore SQLite databases & local runtime/profile data
 *.db
 *.db-journal
 *.db-wal
+*.sqlite3
 applied_jobs.db*
+config.json
+profile_data.json
+profiles_store.json
+qa_knowledge_base.json
+data/cv_variants.json
+browser_profile/
+uploads/
+generated_forms/
 
-# Ignore screenshots, evidence and tests outputs
+# Ignore non-runtime folders, media, archives, and simulation outputs
+founder/
+.kiro/
+promo/
+voice_samples/
 test_screenshots/
 flow_evidence/
+tests/
 *.log
 *.tmp
+*.mp4
+*.zip
+*.xlsx
+*.xls
 
 # Ignore build artifacts
 dist/

@@ -36,8 +36,8 @@ RUN mkdir -p uploads generated_forms && \
 # Expose Karivio web service port
 EXPOSE 8000
 
-# Health check endpoint
+# Health check endpoint (public liveness probe)
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/api/bot/status || exit 1
+    CMD curl -f http://localhost:8000/healthz || exit 1
 
 ENTRYPOINT ["./docker-entrypoint.sh"]

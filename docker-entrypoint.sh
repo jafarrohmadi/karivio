@@ -68,7 +68,7 @@ try:
         if "users" not in tables or "applied_jobs" not in tables:
             print(" Running database initialization from init-db.sql...")
             import os
-            sql_path = os.path.join(os.path.dirname(__file__), "init-db.sql")
+            sql_path = os.path.join(os.getcwd(), "init-db.sql")
             if os.path.exists(sql_path):
                 with open(sql_path, "r", encoding="utf-8") as f:
                     cur.execute(f.read())

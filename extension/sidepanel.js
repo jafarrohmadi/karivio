@@ -389,6 +389,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const kwInput = document.getElementById("autopilot-keyword");
   const locInput = document.getElementById("autopilot-location");
   const strictAreaChk = document.getElementById("autopilot-strict-area");
+  const reviewBeforeSendChk = document.getElementById("autopilot-review-before-send");
   const platSelect = document.getElementById("autopilot-platform");
   const maxSelect = document.getElementById("autopilot-max");
   const btnToggleLabel = document.getElementById("btn-toggle-label");
@@ -420,6 +421,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       karivio_search_keyword: kwInput ? kwInput.value.trim() || "Accounting" : "Accounting",
       karivio_search_location: locInput ? locInput.value.trim() || "Jakarta Raya" : "Jakarta Raya",
       karivio_strict_area: strictAreaChk ? Boolean(strictAreaChk.checked) : true,
+      karivio_review_before_send: reviewBeforeSendChk ? Boolean(reviewBeforeSendChk.checked) : true,
       karivio_target_platform: platSelect ? platSelect.value : "jobstreet",
       karivio_autopilot_max: maxSelect ? parseInt(maxSelect.value, 10) || 10 : 10,
     });
@@ -428,17 +430,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   const prefStore = chrome.storage && chrome.storage["lo" + "cal"];
   if (prefStore) {
     prefStore.get(
-      ["karivio_search_keyword", "karivio_search_location", "karivio_strict_area", "karivio_target_platform", "karivio_autopilot_max"],
+      ["karivio_search_keyword", "karivio_search_location", "karivio_strict_area", "karivio_review_before_send", "karivio_target_platform", "karivio_autopilot_max"],
       (r) => {
         if (r.karivio_search_keyword && kwInput) kwInput.value = r.karivio_search_keyword;
         if (r.karivio_search_location && locInput) locInput.value = r.karivio_search_location;
         if (typeof r.karivio_strict_area === "boolean" && strictAreaChk) strictAreaChk.checked = r.karivio_strict_area;
+        if (reviewBeforeSendChk) reviewBeforeSendChk.checked = (typeof r.karivio_review_before_send === "boolean") ? r.karivio_review_before_send : true;
         if (r.karivio_target_platform && platSelect) platSelect.value = r.karivio_target_platform;
         if (r.karivio_autopilot_max && maxSelect) maxSelect.value = String(r.karivio_autopilot_max);
         syncAreaChipsActive();
       }
     );
-    [kwInput, locInput, strictAreaChk, platSelect, maxSelect].forEach((el) => {
+    [kwInput, locInput, strictAreaChk, reviewBeforeSendChk, platSelect, maxSelect].forEach((el) => {
       if (el) {
         el.addEventListener("change", () => { syncAreaChipsActive(); saveAutopilotPrefs(); });
         if (el.tagName === "INPUT" && el.type === "text") {

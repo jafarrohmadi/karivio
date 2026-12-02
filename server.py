@@ -67,5 +67,31 @@ def main():
     uvicorn.run(app, host=settings.host, port=port, log_level="info")
 
 
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from fastapi.responses import HTMLResponse, JSONResponse
+
+
+@app.exception_handler(StarletteHTTPException)
+async def karivio_http_exception_handler(request, exc: StarletteHTTPException):
+    path = str(request.url.path or "")
+    accept = str(request.headers.get("accept") or "")
+    if exc.status_code == 404 and "text/html" in accept and not path.startswith(("/api/", "/docs", "/openapi", "/admin")):
+        html_404 = """<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>404 — Ghosted! | Karivio</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F9FAFC;font-family:-apple-system,BlinkMacSystemFont,'Plus Jakarta Sans',sans-serif;color:#111827;padding:24px;}
+.box{max-width:440px;width:100%;background:#fff;border:1px solid #ECEEF5;border-radius:24px;padding:36px 28px;text-align:center;box-shadow:0 24px 64px -20px rgba(91,77,251,.15);}
+.ghost{font-size:52px;line-height:1;margin-bottom:14px;}
+h1{font-size:22px;font-weight:800;margin:0 0 8px;letter-spacing:-.02em;}
+p{font-size:13.5px;color:#4B5563;line-height:1.6;margin:0 0 24px;}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+a{padding:11px 18px;border-radius:12px;font-size:13px;font-weight:700;text-decoration:none;transition:.15s;}
+.p{background:#5B4DFB;color:#fff;} .p:hover{background:#4A3CE8;}
+.g{background:#F3F4F6;color:#111827;} .g:hover{background:#E5E7EB;}</style></head>
+<body><div class="box"><div class="ghost">👻</div><h1>Boo! Halaman ini kena ghosting (404)</h1>
+<p>Tenang — cuma halaman ini yang menghilang, lamaran kerjamu di Karivio tetap aman terkendali.</p>
+<div class="row"><a href="/app" class="p">Kembali ke Dashboard &rarr;</a><a href="/" class="g">Ke Beranda</a></div></div></body></html>"""
+        return HTMLResponse(content=html_404, status_code=404)
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+
 if __name__ == "__main__":
     main()

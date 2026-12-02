@@ -31,7 +31,13 @@ profiles_store.json
 qa_knowledge_base.json
 data/cv_variants.json
 *.xlsx
+*.xls
 *.mp4
 *.zip
+dist/
 .idea/
 .DS_Store
+founder/
+
+# Keep Kiro specs, steering & hooks visible for Kiroween judges
+!.kiro/

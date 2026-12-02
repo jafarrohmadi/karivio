@@ -7,9 +7,9 @@ services:
     environment:
       POSTGRES_USER: ${DB_USER:-karivio_user}
       POSTGRES_DB: ${DB_NAME:-karivio}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-karivio_db_password}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
@@ -38,11 +38,12 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${DB_NAME:-karivio}
       POSTGRES_USER: ${DB_USER:-karivio_user}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-karivio_db_password}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       # Application Settings
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
-      ADMIN_KEY: ${ADMIN_KEY:-admin-secret-key}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?Set ADMIN_API_KEY in .env}
+      ENABLE_DEMO_LOGIN: ${ENABLE_DEMO_LOGIN:-0}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-*}
       EXTENSION_ID: ${EXTENSION_ID:-}
     volumes:

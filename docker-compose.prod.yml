@@ -37,6 +37,9 @@ services:
     environment:
       PORT: 8000
       ENVIRONMENT: production
+      DEV_MODE: "0"
+      ENABLE_DEMO_LOGIN: ${ENABLE_DEMO_LOGIN:-0}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://karivio.id}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${DB_NAME:-karivio}
@@ -44,8 +47,9 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
-      ADMIN_KEY: ${ADMIN_KEY}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://karivio.id}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-${ADMIN_KEY}}
+      ADMIN_CONSOLE_PATH: ${ADMIN_CONSOLE_PATH:-/ops-kv-9x4m}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://karivio.id,https://www.karivio.id}
       EXTENSION_ID: ${EXTENSION_ID}
     volumes:
       - uploads_data_prod:/app/uploads

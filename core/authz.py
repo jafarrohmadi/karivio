@@ -24,9 +24,9 @@ TIER_LIMITS: Dict[str, Dict[str, Any]] = {
     },
     "TRIAL": {
         "tier": "TRIAL",
-        "label": "TRIAL 1 HARI",
-        "daily_quota": 5,
-        "portal_daily_caps": {"jobstreet": 3, "linkedin": 2, "glints": 2},
+        "label": "TRIAL 7 HARI",
+        "daily_quota": 3,
+        "portal_daily_caps": {"jobstreet": 2, "linkedin": 2, "glints": 2},
         "max_cv_variants": 1,
         "can_autopilot": True,
         "can_export_pdf": True,
@@ -46,7 +46,7 @@ TIER_LIMITS: Dict[str, Dict[str, Any]] = {
         "can_interview_ai": True,
         "can_excel_fill": True,
         "can_link_autofill": True,
-        "can_gemini_ai": False,
+        "can_gemini_ai": True,
     },
     "PRO": {
         "tier": "PRO",

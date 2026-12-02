@@ -492,7 +492,18 @@ async function processNext() {
 
   // cek kuota anti-ban harian total & batas aman per portal di server
   try {
+    const prof = await apiFetch("/api/profile");
+    if (prof && prof.vault_security && prof.vault_security.locked) {
+      return stopAutopilot(
+        "🔒 Brankas Data Pribadi (UU PDP) sedang terkunci. Buka Dashboard Karivio → masukkan PIN Pengaman terlebih dahulu agar Email & Nomor HP terisi akurat."
+      );
+    }
     const safety = await apiFetch("/api/bot/safety");
+    if (safety && safety.tier === "UNPAID") {
+      return stopAutopilot(
+        "Akun Anda belum aktif (kuota 0). Buka Dashboard Karivio → klik 'Aktifkan Trial 7 Hari Gratis' atau pilih paket terlebih dahulu."
+      );
+    }
     if (safety && safety.daily_quota && safety.today_applied >= safety.daily_quota) {
       return stopAutopilot(`Kuota harian tercapai (${safety.today_applied}/${safety.daily_quota}).`);
     }
