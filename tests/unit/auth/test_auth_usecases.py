@@ -1,6 +1,7 @@
 import pytest
 
 from application.usecases.auth.account import DeleteAccount, RevokeSessions
+from domain.auth import anonymous_reference
 from application.usecases.auth.login import Login, LoginCommand
 from application.usecases.auth.password_reset import RequestPasswordReset, ResetPassword
 from application.usecases.auth.register import Register, RegisterCommand
@@ -179,6 +180,9 @@ def test_delete_account_removes_data_and_logs_without_a_user_id():
     DeleteAccount(users, FakeHasher(), activity).execute(make_user(), "secret1")
     assert users.deleted == ["usr_1"]
     assert activity.events[0][1] == "ACCOUNT_DELETED" and activity.events[0][3] == "usr_demo"
+    message = activity.events[0][2]
+    assert "budi@x.id" not in message and "usr_1" not in message and "Budi" not in message   # no personal data in the audit trail
+    assert anonymous_reference("usr_1") in message
 
 
 def test_revoke_sessions_ignores_empty_and_duplicate_tokens():

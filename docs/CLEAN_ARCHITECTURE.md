@@ -72,3 +72,12 @@ Semua fitur sudah dimigrasi. Catatan pembagian peran folder lama:
   adalah mesin infrastruktur. Controller dan use case mengaksesnya hanya lewat adapter di `infrastructure/adapters/`.
 - `core/authz.py` dan `core/deps.py` adalah pembungkus HTTP tipis di atas `domain/entitlements.py` dan `infrastructure/profile_vault.py`.
 - `routers/` sudah diganti nama menjadi `handlers/`, dan `repositories/` menjadi `infrastructure/repositories/`.
+
+## Rate limit dan penghapusan data
+
+- **Rate limit** (`infrastructure/rate_limit.py`, `core/ratelimit.py`): penghitung sliding window untuk login dan endpoint. Tanpa `REDIS_URL`
+  penghitungnya per proses. Dengan `REDIS_URL`, penghitung ada di Redis (satu sorted set per kunci, skrip Lua atomik, memakai jam server Redis),
+  sehingga semua worker berbagi batas. Bila Redis tidak terjangkau, otomatis turun ke penghitung lokal dan mencoba lagi tiap 5 detik.
+- **Hak hapus data (UU PDP)**: `delete_user_account_and_data` menghapus semua baris milik user, termasuk `password_resets`. Kunci Trial tetap ada
+  agar trial tidak bisa diklaim ulang, tetapi nomor WhatsApp hanya disimpan sebagai hash bergaram (`CLAIM_HASH_SALT`) dan `user_id`-nya diganti
+  `deleted`. Log `ACCOUNT_DELETED` hanya memuat referensi anonim (`domain.auth.anonymous_reference`), tanpa nama, email, atau id.

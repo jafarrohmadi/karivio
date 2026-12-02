@@ -9,13 +9,13 @@ import importlib
 import json
 import os
 import threading
-import time
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 from fastapi import HTTPException, Request
 
 from core.config import settings
+from core.ratelimit import rate_store
 from core.database import BASE_DIR, db
 from domain.exceptions import VaultLockedError
 from infrastructure.profile_vault import VaultedProfileStore
@@ -36,29 +36,29 @@ def _maybe_reload(mod):
         importlib.reload(mod)
 
 
-# OWASP A07: Login Rate Limiter (Anti-Brute Force)
-login_attempts: Dict[str, List[float]] = {}
+# OWASP A07: Login Rate Limiter (Anti-Brute Force); counters are shared across workers when REDIS_URL is set
 LOGIN_RATE_LIMIT = settings.login_rate_limit
 LOGIN_WINDOW_SECONDS = settings.login_window_seconds
 
+
+def _login_key(client_ip: str) -> str:
+    return f"login:{client_ip}"
+
+
 def check_login_rate_limit(client_ip: str):
-    now = time.time()
-    attempts = [t for t in login_attempts.get(client_ip, []) if now - t < LOGIN_WINDOW_SECONDS]
-    login_attempts[client_ip] = attempts
-    if len(attempts) >= LOGIN_RATE_LIMIT:
+    if rate_store.count(_login_key(client_ip), LOGIN_WINDOW_SECONDS) >= LOGIN_RATE_LIMIT:
         raise HTTPException(
             status_code=429,
             detail="Terlalu banyak percobaan login gagal. Mohon tunggu 5 menit sebelum mencoba kembali."
         )
 
+
 def record_failed_login(client_ip: str):
-    now = time.time()
-    if client_ip not in login_attempts:
-        login_attempts[client_ip] = []
-    login_attempts[client_ip].append(now)
+    rate_store.add(_login_key(client_ip), LOGIN_WINDOW_SECONDS)
+
 
 def reset_login_attempts(client_ip: str):
-    login_attempts.pop(client_ip, None)
+    rate_store.clear(_login_key(client_ip))
 
 
 def _is_secure_request(request: Request) -> bool:

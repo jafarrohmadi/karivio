@@ -39,6 +39,8 @@ services:
       ENVIRONMENT: production
       DEV_MODE: "0"
       ENABLE_DEMO_LOGIN: ${ENABLE_DEMO_LOGIN:-0}
+      REDIS_URL: ${REDIS_URL:-}
+      CLAIM_HASH_SALT: ${CLAIM_HASH_SALT:-karivio-claim-v1}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://karivio.id}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432

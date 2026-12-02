@@ -5,23 +5,17 @@ Middleware keamanan HTTP, X-Request-ID tracing, dan sliding-window rate limiter
 (pola internal/middleware standar produksi).
 """
 
-import time
 import uuid
-from typing import Dict, List
+
 from fastapi import HTTPException, Request
 
-_rate_buckets: Dict[str, List[float]] = {}
+from core.ratelimit import rate_store
 
 
 def check_rate_limit(bucket: str, key: str, limit: int, window_sec: int, message: str) -> None:
-    now = time.time()
-    k = f"{bucket}:{key}"
-    hits = [t for t in _rate_buckets.get(k, []) if now - t < window_sec]
-    if len(hits) >= limit:
-        _rate_buckets[k] = hits
+    """Sliding window: at most `limit` hits per `window_sec` for (bucket, key); shared across workers with Redis."""
+    if not rate_store.try_hit(f"{bucket}:{key}", limit, window_sec):
         raise HTTPException(status_code=429, detail=message)
-    hits.append(now)
-    _rate_buckets[k] = hits
 
 
 async def security_headers_middleware(request: Request, call_next):

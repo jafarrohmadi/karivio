@@ -6,6 +6,7 @@ from typing import Any, Dict, Iterable
 
 from application.interfaces.auth import PasswordHasher, ReferralRepository, SessionRepository, UserRepository
 from application.interfaces.common import ActivityLog
+from domain.auth import anonymous_reference
 from domain.entities.user import User
 from domain.exceptions import WrongPasswordError
 
@@ -27,10 +28,11 @@ class DeleteAccount:
         if not self._hasher.verify(password, user.password_hash or ""):
             raise WrongPasswordError("Konfirmasi kata sandi salah. Penghapusan akun dibatalkan demi keamanan.")
         self._users.delete_account(user.id)
-        # Recorded without a user id on purpose: the account and its own log rows no longer exist.
+        # Audit trail without personal data: no name, email or id, only a one-way reference. It is recorded
+        # without a user id on purpose, since the account and its own log rows no longer exist.
         self._activity.record(
             "auth", "ACCOUNT_DELETED",
-            f"Akun user {user.id} ({user.email}) dan seluruh data telah dihapus permanen (UU PDP).",
+            f"Akun {anonymous_reference(user.id)} dan seluruh data pribadinya telah dihapus permanen (UU PDP).",
         )
 
 

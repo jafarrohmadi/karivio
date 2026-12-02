@@ -96,6 +96,7 @@ class Database:
     def __init__(self, dsn: Optional[str] = None):
         self.dsn = dsn or DATABASE_URL
         self._pool = None
+        self.claim_salt = settings.claim_hash_salt
         self._init_pool()
         self.profiles = ProfileRepository(self)
         self.qa = QARepository(self)
@@ -303,6 +304,13 @@ class Database:
                 );
                 CREATE INDEX IF NOT EXISTS idx_trial_claims_user ON trial_claims(user_id);
             """)
+            # Phone claims used to be stored as "wa:<digits>"; keep only a salted hash (idempotent migration).
+            cur.execute(
+                "UPDATE trial_claims SET claim_key = 'wa:' || encode(sha256(convert_to(%s || substring(claim_key from 4), 'UTF8')), 'hex') "
+                "WHERE claim_key ~ '^wa:[0-9]+$' AND length(claim_key) < 40",
+                (self.claim_salt,),
+            )
+
 
             # 11. referral_rewards
             cur.execute("""

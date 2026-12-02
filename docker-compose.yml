@@ -44,6 +44,8 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       ADMIN_API_KEY: ${ADMIN_API_KEY:?Set ADMIN_API_KEY in .env}
       ENABLE_DEMO_LOGIN: ${ENABLE_DEMO_LOGIN:-0}
+      REDIS_URL: ${REDIS_URL:-}
+      CLAIM_HASH_SALT: ${CLAIM_HASH_SALT:-karivio-claim-v1}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-*}
       EXTENSION_ID: ${EXTENSION_ID:-}
     volumes:

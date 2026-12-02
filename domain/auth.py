@@ -2,6 +2,8 @@
 domain/auth.py
 Account rules: input normalisation, password policy and token/session lifetimes.
 """
+import hashlib
+
 from domain.exceptions import InvalidEmailError, MissingFieldsError, WeakPasswordError
 
 MIN_PASSWORD_LENGTH = 6
@@ -30,3 +32,16 @@ def validate_registration(email: str, full_name: str, password: str) -> None:
 def validate_reset_email(email: str) -> None:
     if not email or "@" not in email:
         raise InvalidEmailError("Masukkan alamat email yang valid.")
+
+
+TRIAL_CLAIM_TOMBSTONE = "deleted"
+
+
+def anonymous_reference(user_id: str) -> str:
+    """Stable, non-reversible tag for an account, safe to keep in an audit log after the account is erased."""
+    return hashlib.sha256((user_id or "").encode("utf-8")).hexdigest()[:12]
+
+
+def phone_claim_key(normalized_phone: str, salt: str) -> str:
+    """Trial-lock key for a phone number. Only a salted hash is stored, never the number itself."""
+    return "wa:" + hashlib.sha256(f"{salt}{normalized_phone}".encode("utf-8")).hexdigest()

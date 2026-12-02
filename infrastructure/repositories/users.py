@@ -6,6 +6,8 @@ SQL lives here; handlers and use cases call these methods instead of writing que
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
+from domain.auth import TRIAL_CLAIM_TOMBSTONE, phone_claim_key
+
 
 class UserRepository:
     def __init__(self, db):
@@ -64,7 +66,7 @@ class UserRepository:
         with self.db.get_conn() as conn:
             cur = conn.cursor()
             if norm_wa:
-                wa_key = f"wa:{norm_wa}"
+                wa_key = phone_claim_key(norm_wa, self.db.claim_salt)
                 cur.execute("SELECT user_id FROM trial_claims WHERE claim_key = %s", (wa_key,))
                 existing = cur.fetchone()
                 if existing and existing[0] != user_id:
@@ -96,7 +98,7 @@ class UserRepository:
                     VALUES (%s, 'whatsapp', %s, %s)
                     ON CONFLICT (claim_key) DO NOTHING
                     """,
-                    (f"wa:{norm_wa}", user_id, datetime.now()),
+                    (phone_claim_key(norm_wa, self.db.claim_salt), user_id, datetime.now()),
                 )
             return {"ok": True, "expires_at": exp_dt.isoformat()}
 
@@ -160,5 +162,8 @@ class UserRepository:
             cur.execute("DELETE FROM generated_forms WHERE user_id = %s", (user_id,))
             cur.execute("DELETE FROM payments WHERE user_id = %s", (user_id,))
             cur.execute("DELETE FROM referral_rewards WHERE referrer_user_id = %s OR referred_user_id = %s", (user_id, user_id))
+            cur.execute("DELETE FROM password_resets WHERE user_id = %s", (user_id,))
+            # Trial locks must outlive the account (anti-abuse) but no longer point at a person.
+            cur.execute("UPDATE trial_claims SET user_id = %s WHERE user_id = %s", (TRIAL_CLAIM_TOMBSTONE, user_id))
             cur.execute("DELETE FROM users WHERE id = %s", (user_id,))
             return True
