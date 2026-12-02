@@ -112,13 +112,13 @@ class SqlReferralRepository:
 
 
 class SmtpResetLinkSender:
-    """Sends the reset email when SMTP_HOST is configured; otherwise prints the link for local use."""
+    """Sends the reset email when SMTP_HOST is configured. The link is never logged or returned to the client."""
 
     def send(self, to_email: str, reset_url: str) -> bool:
         sent = self._send_smtp(to_email, reset_url)
         if not sent:
-            # The link carries the reset token, so it is never logged. Locally the API response includes it (dev_reset_url).
-            log.info("Password-reset email not sent: SMTP is not configured")
+            # The link carries the reset token, so it is never logged; without SMTP the user cannot reset.
+            log.warning("Password-reset email not sent: SMTP is not configured or failed")
         return sent
 
     @staticmethod

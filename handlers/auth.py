@@ -181,18 +181,15 @@ def api_auth_forgot_password(
         message="Terlalu banyak permintaan reset sandi. Silakan coba lagi 15 menit lagi.",
     )
     try:
-        result = usecase.execute(payload.email, str(request.base_url))
+        usecase.execute(payload.email, str(request.base_url))
     except DomainError as exc:
         raise http_error(exc)
-    resp = {
+    # The reset link only ever travels by email. Returning it here would let anyone who knows an
+    # address take over the account (behind a local reverse proxy every client looks like 127.0.0.1).
+    return {
         "status": "success",
         "message": "Jika email terdaftar di Karivio, tautan reset kata sandi telah dikirim (berlaku 30 menit).",
     }
-    # Without SMTP on a local machine, show the link directly so the flow can be tested
-    is_local = client_ip in ("127.0.0.1", "::1") and not result.email_sent
-    if result.reset_url and (settings.dev_mode or is_local):
-        resp["dev_reset_url"] = result.reset_url
-    return resp
 
 
 @router.post("/api/auth/reset-password")
