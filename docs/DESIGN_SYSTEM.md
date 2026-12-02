@@ -28,7 +28,7 @@ Karivio menerapkan disiplin ketat **3 kelompok warna utama** ditambah badge stat
 | :--- | :--- | :--- | :--- |
 | **Canvas & Surface** | Alabaster & Pure White | `#F8FAFC` / `#FFFFFF` | Latar belakang utama halaman (`#F8FAFC`) & kartu konten (`#FFFFFF`) dengan garis tepi `#E2E8F0`. |
 | **Primary Ink** | Deep Slate & Muted Slate | `#0F172A` / `#64748B` | Judul utama, isi tabel, teks tombol sekunder (`#0F172A`), serta label pendamping & metadata (`#64748B`). |
-| **Brand Accent** | Royal Blue | `#2563EB` (Hover `#1D4ED8`) | Menu sidebar aktif, tombol CTA utama, kartu tahapan terpilih, *progress bar*, dan badge *highlight* (`#EFF6FF` tint, `#BFDBFE` border). |
+| **Brand Accent** | Electric Indigo | `#5B4DFB` (Hover `#4A3CE8`) | Menu sidebar aktif, tombol CTA utama, kartu tahapan terpilih, *progress bar*, dan badge *highlight* (`#F3F2FF` tint, `#DDD6FE` border). Nilai ini dipakai dashboard, halaman auth, dan landing. |
 
 ### Warna Semantik Tahapan Lamaran (Desaturated Badges)
 Digunakan khusus pada dropdown tahap tabel dan badge kartu untuk membedakan status tanpa membuat kartu berwarna-warni:

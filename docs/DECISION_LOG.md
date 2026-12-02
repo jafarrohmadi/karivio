@@ -162,3 +162,15 @@ Dokumen ini mencatat seluruh Keputusan Arsitektur & Produk (*Architectural Decis
   3. Mengadopsi pola orkestrasi seperti CrediQ dengan `docker-compose.yml` (layanan `postgres:16-alpine` + `karivio-app`) dan `docker-compose.prod.yml` (resource limits CPU/RAM, restart policy `always`, dan logging rotasi `json-file`).
   4. Menyediakan skrip inisialisasi DDL mandiri `init-db.sql` di root direktori untuk bootstrap container PostgreSQL baru secara instan.
 - **Konsekuensi:** Portabilitas aplikasi menjadi 100% konsisten di lingkungan lokal pengembang maupun server VPS/Cloud (AWS Lightsail, Tencent Cloud, DigitalOcean). Deploy dapat dilakukan satu perintah: `docker compose up -d`.
+
+---
+### DL-015: Perbaikan UX Halaman Depan dan Penyatuan Warna Brand
+- **Status:** Accepted | **Tanggal:** 2026-12-02 | **Memperbarui:** nilai `Royal Blue #2563EB` pada catatan Tactile Daylight Mode
+- **Alternatif dipertimbangkan:** Mengganti seluruh UI ke `#2563EB` sesuai dokumen lama, atau memperbarui dokumen mengikuti kode.
+- **Konteks:** Dashboard (363 pemakaian), halaman auth, dan landing sudah memakai `#5B4DFB`; `#2563EB` tidak muncul di template mana pun. Landing juga berukuran 690 KB karena 4 screenshot ditanam sebagai base64 di HTML, padahal sekitar 72% trafik web Indonesia berasal dari HP (Statcounter, Des 2024) sementara produk membutuhkan Chrome di laptop/PC.
+- **Keputusan:**
+  1. Acuan warna brand adalah `#5B4DFB` (hover `#4A3CE8`, tint `#F3F2FF`, border `#DDD6FE`), sesuai `.kiro/steering/product.md`.
+  2. Screenshot landing disajikan dari `/static/landing` (hanya folder itu yang di-mount; `static/templates` tetap privat) dengan cache 1 hari, bukan 1 tahun, karena nama file tidak memakai hash.
+  3. Tagline hero "We Apply. You Interview." dipertahankan. CTA utama "Coba Gratis 7 Hari", dan pengunjung HP mendapat keterangan "butuh laptop/PC" serta tombol kirim link ke WhatsApp.
+  4. Latar pemandangan (hero, Fitur, Harga, CTA akhir) dihapus agar sejalan dengan prinsip "fungsional, bukan dekorasi".
+- **Konsekuensi:** HTML landing turun dari sekitar 690 KB menjadi sekitar 120 KB. Perubahan gambar landing harus mengganti nama file atau menunggu cache 1 hari. Latar pemandangan di section Fitur, Harga, dan CTA akhir juga dihapus. Lighthouse mobile: skor 65 menjadi 86 dan LCP 6,4 s menjadi 3,3 s.

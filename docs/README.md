@@ -11,7 +11,7 @@ Handbook ini adalah satu sumber kebenaran (*single source of truth*) untuk selur
 Jika Anda baru pertama kali membuka repositori `autoapply`, urutan baca yang disarankan adalah:
 
 1. **[ARCHITECTURE.md](./ARCHITECTURE.md)** — Arsitektur sistem end-to-end, pemisahan peran **Web Dashboard vs Chrome Extension**, struktur modul, skema 8 tabel database SQLite, daftar API, dan lapisan keamanan OWASP Top 10.
-2. **[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)** — Filosofi desain anti-slop (*Tactile Daylight Mode*), disiplin palet warna (`#2563EB` Royal Blue & `#0F172A` Slate Ink), skala tipografi & *whitespace* (`p-6 md:p-9`), tata letak **1 Kolom Penuh (Full-Width Vertical Stack)**, serta spesifikasi 10 menu sidebar.
+2. **[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)** — Filosofi desain anti-slop (*Tactile Daylight Mode*), disiplin palet warna (`#5B4DFB` Electric Indigo & `#0F172A` Slate Ink), skala tipografi & *whitespace* (`p-6 md:p-9`), tata letak **1 Kolom Penuh (Full-Width Vertical Stack)**, serta spesifikasi 10 menu sidebar.
 3. **[DECISION_LOG.md](./DECISION_LOG.md)** — Catatan keputusan arsitektur & produk (`DL-001` s/d `DL-010`) yang menjelaskan *mengapa* setiap keputusan teknis diambil (termasuk *Zero-Sandi Portal Session*, *Universal ATS Link Filler*, penyembunyian sementara fitur pembayaran saat Go-Live awal, dan penghapusan *auto-dark-mode*).
 
 ---
