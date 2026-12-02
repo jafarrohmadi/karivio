@@ -92,3 +92,24 @@ class VaultLockedError(DomainError):
 
 class WrongVaultPinError(DomainError):
     pass
+
+
+# ---- plan entitlements --------------------------------------------------------------------------
+class FeatureNotInPlanError(DomainError):
+    """The user's plan does not include the requested feature (HTTP 402)."""
+
+
+class NoActivePlanError(DomainError):
+    pass
+
+
+class DailyQuotaReachedError(DomainError):
+    pass
+
+
+class PermissionDeniedError(DomainError):
+    pass
+
+
+class ForbiddenPortalError(DomainError):
+    """The portal account was already used for a trial on another Karivio account (HTTP 403)."""

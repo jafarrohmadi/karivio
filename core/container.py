@@ -11,6 +11,17 @@ from application.usecases.auth.register import Register
 from application.usecases.billing.activate_trial import ActivateTrial
 from application.usecases.billing.create_payment_order import CreatePaymentOrder
 from application.usecases.billing.list_payments import ListPayments
+from application.usecases.bot.bot import (
+    ClearBotLogs,
+    GetBotStatus,
+    GetRecentLogs,
+    GetSafety,
+    RunBotWorker,
+    StartBot,
+    StopBot,
+    UpdateSafety,
+    VerifyPortalTrial,
+)
 from application.usecases.profile.import_cv import ImportCv
 from application.usecases.profile.profile import (
     DescribeActiveProfile,
@@ -42,7 +53,7 @@ from application.usecases.tracker.qa_bank import (
 from core.authz import normalize_tier
 from core.auth import calculate_unique_code, generate_invoice_no, generate_session_token
 from core.database import db
-from core.deps import CONFIG_PATH, OUTPUT_DIR, _profile_store, unlocked_vault_keys
+from core.deps import CONFIG_PATH, OUTPUT_DIR, _profile_store, add_log, bot_lock, bot_state, unlocked_vault_keys
 from infrastructure.adapters.admin import SqlAdminPayments, SqlAdminUsers
 from infrastructure.adapters.auth import (
     CandidateProfileInitializer,
@@ -53,6 +64,14 @@ from infrastructure.adapters.auth import (
     SqlSessionRepository,
     SqlStarterAnswers,
     SqlUserRepository,
+)
+from infrastructure.adapters.bot import (
+    InMemoryBotSession,
+    JobStreetFeed,
+    SqlActivityReader,
+    SqlBotApplications,
+    SqlPortalTrials,
+    ThreadRunner,
 )
 from infrastructure.adapters.profile import (
     AuthVaultCrypto,
@@ -266,3 +285,42 @@ def ai_settings_usecase() -> GetAiSettings:
 def import_cv_usecase() -> ImportCv:
     return ImportCv(_profile_store, CvParserDocuments(), PlaywrightAtsCvPdf(),
                     OutputDirFiles(OUTPUT_DIR, db.generated_forms), SqlActivityLog(db.activity))
+
+
+# ---- bot --------------------------------------------------------------------------------------
+def _bot_session() -> InMemoryBotSession:
+    return InMemoryBotSession(bot_state, bot_lock, add_log)
+
+
+def start_bot_usecase() -> StartBot:
+    apps, profiles = SqlBotApplications(db.applications), _profiles()
+    worker = RunBotWorker(_bot_session(), profiles, apps, JobStreetFeed())
+    return StartBot(_bot_session(), ThreadRunner(), worker, apps, profiles)
+
+
+def stop_bot_usecase() -> StopBot:
+    return StopBot(_bot_session())
+
+
+def clear_bot_logs_usecase() -> ClearBotLogs:
+    return ClearBotLogs(_bot_session(), SqlActivityReader(db.activity))
+
+
+def bot_status_usecase() -> GetBotStatus:
+    return GetBotStatus(_bot_session(), SqlActivityReader(db.activity), SqlBotApplications(db.applications))
+
+
+def recent_logs_usecase() -> GetRecentLogs:
+    return GetRecentLogs(SqlActivityReader(db.activity))
+
+
+def safety_usecase() -> GetSafety:
+    return GetSafety(SqlBotApplications(db.applications))
+
+
+def update_safety_usecase() -> UpdateSafety:
+    return UpdateSafety()
+
+
+def verify_portal_trial_usecase() -> VerifyPortalTrial:
+    return VerifyPortalTrial(SqlPortalTrials(db.users))
