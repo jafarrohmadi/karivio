@@ -97,6 +97,17 @@ Semua fitur sudah dimigrasi. Catatan pembagian peran folder lama:
 - `application/usecases/auth/onboarding.py` (`OnboardNewAccount`): profil kosong, jawaban Q&A awal, kode referral, dan kredit pengundang untuk akun baru.
 - `application/usecases/forms/pdf_publisher.py` (`PublishPdf`): render HTML ke PDF di folder output dan catat pemiliknya (dasar cek anti-IDOR unduhan).
 
+## Pengisi formulir HR
+
+- `core/excel_filler.fill_hr_biodata_excel` kini hanya merangkai tahap: `_Sheet` (snapshot label, zona section, `mark`/`put`),
+  `_Applicant` (fakta pelamar dalam bahasa formulir, termasuk `get_exp` dan `edu_map`), `_scan_fields` yang menjalankan
+  `_FIELD_RULES` berurutan (aturan pertama yang mengembalikan `True` menangani sel), `_tick_choice_boxes`, `_mark_work_interest`, lalu simpan.
+  Aturan baru = satu fungsi `_rule_*` baru yang disisipkan di posisi yang tepat dalam `_FIELD_RULES`.
+- `services/hr_message.build_hr_questionnaire_reply`: `_CandidateFacts.from_profile` -> `_fill_question_lines` (`_answer_line`, `_lookup_qa`)
+  -> lapis Gemini opsional (`_gemini_answer_open_questions`, `_gemini_free_reply`) -> `_format_reply`.
+- Golden master keduanya: `python tests/golden/capture_forms.py /tmp/a.json` sebelum dan sesudah perubahan, lalu
+  `python tests/golden/compare.py /tmp/a.json /tmp/b.json` (waktu dibekukan, Gemini dipalsukan, tanpa jaringan).
+
 ## Migrasi database (Alembic)
 
 Skema hanya diubah lewat migrasi di `migrations/versions/`. Aplikasi tidak lagi membuat atau mengubah tabel saat start;

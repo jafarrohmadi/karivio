@@ -837,6 +837,9 @@ def write_to_field(sheet, label_row: int, label_col: int, value: str, overwrite:
 def fill_hr_biodata_excel(input_path: str, output_path: str, profile_data: Dict[str, Any]) -> Tuple[int, List[str]]:
     """
     Mengisi formulir Excel biodata pelamar kerja (.xls / .xlsx / .xlsm) secara komprehensif, cerdas, dan aman.
+
+    Tahapan: snapshot label sheet -> fakta pelamar (_Applicant) -> pindai setiap label lewat _FIELD_RULES
+    -> centang kotak pilihan -> simpan (patch BIFF8 in-place untuk .xls, wb.save untuk OpenXML).
     """
     is_biff8_xls = open(input_path, 'rb').read(8) == bytes.fromhex('d0cf11e0a1b11ae1')
     wb = load_any_excel_workbook(input_path)
@@ -850,146 +853,207 @@ def fill_hr_biodata_excel(input_path: str, output_path: str, profile_data: Dict[
                 if not isinstance(_cell, MergedCell):
                     orig_cell_values[(_r, _c)] = _cell.value
 
-    matched_cells: List[str] = []
-    max_r = min(ws.max_row, 300)
-    max_c = min(ws.max_column, 20)
+    s = _Sheet(ws)
+    a = _Applicant(profile_data, _detect_form_language(s.labels.values()), 255 if is_biff8_xls else 2000)
 
-    # Snapshot semua teks awal di sheet sebelum pengisian
-    original_labels: Dict[Tuple[int, int], str] = {}
+    _scan_fields(s, a)
+    _tick_choice_boxes(s, a)
+    _mark_work_interest(s, a)
+
+    if is_biff8_xls:
+        biff_updates: Dict[Tuple[int, int], str] = {}
+        for _r in range(1, s.max_r + 1):
+            for _c in range(1, s.max_c + 1):
+                _cell = ws.cell(row=_r, column=_c)
+                if not isinstance(_cell, MergedCell) and _cell.value is not None:
+                    if _cell.value != orig_cell_values.get((_r, _c)):
+                        biff_updates[(_r, _c)] = str(_cell.value)
+        patch_biff8_xls_in_place(input_path, output_path, biff_updates)
+    else:
+        wb.save(output_path)
+    return len(s.matched), s.matched
+
+
+class _Sheet:
+    """Worksheet being filled: label snapshot taken before any write, section zones, results and once-only keys."""
+
+    def __init__(self, ws):
+        self.ws = ws
+        self.max_r = min(ws.max_row, 300)
+        self.max_c = min(ws.max_column, 20)
+        self.matched: List[str] = []
+        self.filled_keys: Set[str] = set()
+        self.id_exp_counter = 0
+
+        # Snapshot semua teks awal di sheet sebelum pengisian
+        self.labels: Dict[Tuple[int, int], str] = {}
+        for r in range(1, self.max_r + 1):
+            for c in range(1, self.max_c + 1):
+                cell = ws.cell(row=r, column=c)
+                if not isinstance(cell, MergedCell) and cell.value is not None:
+                    s_val = str(cell.value).strip()
+                    if s_val:
+                        self.labels[(r, c)] = s_val
+
+        # Deteksi apakah form memiliki baris/label khusus Email terpisah
+        self.has_separate_email_field = any(
+            any(k in lab.lower() for k in ("alamat email", "e-mail", "email"))
+            for lab in self.labels.values()
+        )
+        self.non_formal_rows, self.family_parent_rows = _detect_sections(self.labels, self.max_r, self.max_c)
+
+    def mark(self, key: str) -> bool:
+        """Claim a once-only field key; False when it was already filled."""
+        if key in self.filled_keys:
+            return False
+        self.filled_keys.add(key)
+        return True
+
+    def put(self, label: str, r: int, c: int, value: str) -> None:
+        if not value:
+            return
+        res = write_to_field(self.ws, r, c, value)
+        if res:
+            self.matched.append(f"{label} -> {res}")
+
+
+def _detect_sections(labels: Dict[Tuple[int, int], str], max_r: int, max_c: int) -> Tuple[Set[int], Set[int]]:
+    """Deteksi zona / section baris agar rule tidak salah konteks: (baris kursus non-formal, baris tabel orang tua)."""
+    non_formal_rows: Set[int] = set()
+    family_parent_rows: Set[int] = set()
+    cur_section = "header"
     for r in range(1, max_r + 1):
-        for c in range(1, max_c + 1):
-            cell = ws.cell(row=r, column=c)
-            if not isinstance(cell, MergedCell) and cell.value is not None:
-                s_val = str(cell.value).strip()
-                if s_val:
-                    original_labels[(r, c)] = s_val
+        row_blob = " ".join((labels.get((r, c)) or "").lower() for c in range(1, max_c + 1))
+        if any(k in row_blob for k in ("pendidikan non formal", "non-formal education", "nama kursus / training", "seminar / training")):
+            cur_section = "non_formal_edu"
+        elif any(k in row_blob for k in ("keterampilan dan kemampuan", "3. foreign language", "4. computer program", "pengalaman organisasi")):
+            cur_section = "skills"
+        elif any(k in row_blob for k in ("data orang tua dan saudara", "family structure of your parents")):
+            cur_section = "family_parents"
+        elif any(k in row_blob for k in ("data anggota keluarga", "family composition (husband/wife")):
+            cur_section = "family_spouse"
+        elif any(k in row_blob for k in ("pendidikan formal", "1. formal education", "education level")):
+            cur_section = "formal_edu"
+        elif any(k in row_blob for k in ("riwayat pekerjaan", "employment history")):
+            cur_section = "experience"
 
-    lang = _detect_form_language(original_labels.values())
-    en = lang == "en"
-    text_limit = 255 if is_biff8_xls else 2000
+        if cur_section == "non_formal_edu":
+            non_formal_rows.add(r)
+        elif cur_section == "family_parents":
+            family_parent_rows.add(r)
+    return non_formal_rows, family_parent_rows
 
-    # Deteksi apakah form memiliki baris/label khusus Email terpisah
-    has_separate_email_field = any(
-        any(k in lab.lower() for k in ("alamat email", "e-mail", "email"))
-        for lab in original_labels.values()
-    )
 
-    # ------------------------------------------------------------------
-    # Ekstraksi & Normalisasi Profil Kandidat
-    # ------------------------------------------------------------------
-    p_info = profile_data.get("personal_info", {}) or {}
-    first_name = p_info.get("first_name", "") or ""
-    last_name = p_info.get("last_name", "") or ""
-    full_name = p_info.get("full_name") or f"{first_name} {last_name}".strip()
-    is_demo = full_name.strip().lower() == "alex morgan"
+class _Applicant:
+    """Ekstraksi & normalisasi profil kandidat ke nilai siap tulis dalam bahasa formulir (demo default untuk Alex Morgan)."""
 
-    def pv(keys, demo_val: str = "") -> str:
+    def __init__(self, profile_data: Dict[str, Any], lang: str, text_limit: int):
+        self.profile_data = profile_data
+        self.lang = lang
+        en = self.en = lang == "en"
+        self.text_limit = text_limit
+        pv = self.pv
+
+        p_info = self.p_info = profile_data.get("personal_info", {}) or {}
+        self.first_name = p_info.get("first_name", "") or ""
+        last_name = p_info.get("last_name", "") or ""
+        self.full_name = p_info.get("full_name") or f"{self.first_name} {last_name}".strip()
+        self.is_demo = self.full_name.strip().lower() == "alex morgan"
+
+        self.city = pv("city", "Jakarta")
+        self.phone = pv("phone", "+62 812-0000-0000")
+        self.email = pv("email")
+        self.address = pv(["address", "current_address"], "Jl. Palmerah Barat No. 28, Jakarta Barat")
+        self.ktp_address = pv(["ktp_address", "address_ktp"]) or self.address
+        self.nickname = pv(["nickname", "nick_name"]) or self.first_name
+        self.ktp_num = pv(["ktp_number", "nik", "id_number"], "3173055405970002")
+        birth_place = pv(["birth_place", "place_of_birth"], "Jakarta")
+        birth_date = pv(["birth_date", "date_of_birth"], "1997-05-14")
+        self.birth_info = ", ".join(x for x in [birth_place, _fmt_date(birth_date, lang)] if x)
+        self.religion = _tr(pv("religion", "Islam"), lang)
+        self.blood_type = pv("blood_type", "O")
+        height = pv("height", "162")
+        weight = pv("weight", "52")
+        self.height_str = f"{height} cm" if height and height.isdigit() else height
+        self.weight_str = f"{weight} kg" if weight and weight.isdigit() else weight
+        self.height_weight_combined = f"{self.height_str} / {self.weight_str}" if (self.height_str and self.weight_str) \
+            else (self.height_str or self.weight_str)
+        self.sim_val = pv(["driving_license", "sim"], "SIM C")
+
+        gender = pv("gender", "female").lower()
+        is_female = self.is_female = gender.startswith(("f", "p", "w"))
+        self.gender_text = ("Female" if is_female else "Male") if en else ("Perempuan" if is_female else "Laki-laki")
+        self.gender_code = ("F" if is_female else "M") if en else ("P" if is_female else "L")
+
+        marital = pv("marital_status", "single").lower()
+        if any(k in marital for k in ["divorce", "cerai"]):
+            self.marital_key = "divorced"
+        elif any(k in marital for k in ["belum", "single", "lajang"]):
+            self.marital_key = "single"
+        elif any(k in marital for k in ["married", "menikah", "kawin"]):
+            self.marital_key = "married"
+        else:
+            self.marital_key = "single"
+        self.marital_text = {
+            "single": ("Single", "Lajang / Belum Menikah"),
+            "married": ("Married", "Menikah"),
+            "divorced": ("Divorced", "Cerai"),
+        }[self.marital_key][0 if en else 1]
+
+        self.residence_status = pv("residence_status", "Milik Orang Tua")
+        self.linkedin = pv("linkedin", "linkedin.com/in/alex-morgan")
+        self.instagram = pv("instagram", "@alexmorgan")
+
+        expected_salary = profile_data.get("expected_salary") or ""
+        self.salary_str = _fmt_money(expected_salary, lang) if expected_salary else ""
+
+        kw = self.kw = profile_data.get("target_keywords") or []
+        self.headline = p_info.get("headline", "") or ""
+        self.target_pos = profile_data.get("target_position") or (kw[0] if kw else self.headline.split("|")[0].strip())
+
+        self.exps = profile_data.get("experiences", []) or []
+        edus = self.edus = profile_data.get("education", []) or []
+        self.skills = profile_data.get("skills", []) or []
+
+        now = datetime.now()
+        self.today_str = f"{now.day:02d} {_month_name(now.month, lang)} {now.year}"
+
+        self.main_field = next((e.get("field_of_study") for e in edus if e.get("field_of_study")), "")
+        self.highest_edu_label = f"S1 {_tr(self.main_field, lang)}".strip() if self.main_field \
+            else ("Bachelor's Degree" if en else "S1")
+        self.edu0 = edus[0] if edus else {}
+        self.ans = _questionnaire_answers(self)
+
+        demo_sma = {"school": "SMAN 78 Jakarta", "field_of_study": "IPS", "start_year": "2012",
+                    "end_year": "2015", "grade": "88.5", "location": "Jakarta"} if self.is_demo else None
+        self.edu_map = {
+            "s1": self.find_edu(["s1", "sarjana", "bachelor"]),
+            "s2": self.find_edu(["s2", "magister", "master"]),
+            "d3": self.find_edu(["d3", "d1", "d2", "diploma", "akademi", "academy"]),
+            "sma": self.find_edu(["sma", "smk", "slta", "high school", "vocational"]) or demo_sma,
+        }
+
+    def pv(self, keys, demo_val: str = "") -> str:
+        """First non-empty value from personal_info or the profile root; the demo value only for the demo profile."""
         for k in ([keys] if isinstance(keys, str) else keys):
-            v = p_info.get(k) or profile_data.get(k)
+            v = self.p_info.get(k) or self.profile_data.get(k)
             if v:
                 return str(v).strip()
-        return demo_val if is_demo else ""
+        return demo_val if self.is_demo else ""
 
-    city = pv("city", "Jakarta")
-    phone = pv("phone", "+62 812-0000-0000")
-    email = pv("email")
-    address = pv(["address", "current_address"], "Jl. Palmerah Barat No. 28, Jakarta Barat")
-    ktp_address = pv(["ktp_address", "address_ktp"]) or address
-    nickname = pv(["nickname", "nick_name"]) or first_name
-    ktp_num = pv(["ktp_number", "nik", "id_number"], "3173055405970002")
-    birth_place = pv(["birth_place", "place_of_birth"], "Jakarta")
-    birth_date = pv(["birth_date", "date_of_birth"], "1997-05-14")
-    birth_info = ", ".join(x for x in [birth_place, _fmt_date(birth_date, lang)] if x)
-    religion = _tr(pv("religion", "Islam"), lang)
-    blood_type = pv("blood_type", "O")
-    height = pv("height", "162")
-    weight = pv("weight", "52")
-    height_str = f"{height} cm" if height and height.isdigit() else height
-    weight_str = f"{weight} kg" if weight and weight.isdigit() else weight
-    height_weight_combined = f"{height_str} / {weight_str}" if (height_str and weight_str) else (height_str or weight_str)
-    sim_val = pv(["driving_license", "sim"], "SIM C")
+    def find_edu(self, kinds: List[str]) -> Optional[Dict[str, Any]]:
+        for e in self.edus:
+            deg = f"{e.get('degree', '')} {e.get('level', '')}".lower()
+            if any(k in deg for k in kinds):
+                return e
+        return None
 
-    gender = pv("gender", "female").lower()
-    is_female = gender.startswith(("f", "p", "w"))
-    gender_text = ("Female" if is_female else "Male") if en else ("Perempuan" if is_female else "Laki-laki")
-    gender_code = ("F" if is_female else "M") if en else ("P" if is_female else "L")
-
-    marital = pv("marital_status", "single").lower()
-    if any(k in marital for k in ["divorce", "cerai"]):
-        marital_key = "divorced"
-    elif any(k in marital for k in ["belum", "single", "lajang"]):
-        marital_key = "single"
-    elif any(k in marital for k in ["married", "menikah", "kawin"]):
-        marital_key = "married"
-    else:
-        marital_key = "single"
-    marital_text = {
-        "single": ("Single", "Lajang / Belum Menikah"),
-        "married": ("Married", "Menikah"),
-        "divorced": ("Divorced", "Cerai"),
-    }[marital_key][0 if en else 1]
-
-    residence_status = pv("residence_status", "Milik Orang Tua")
-    linkedin = pv("linkedin", "linkedin.com/in/alex-morgan")
-    instagram = pv("instagram", "@alexmorgan")
-
-    expected_salary = profile_data.get("expected_salary") or ""
-    salary_str = _fmt_money(expected_salary, lang) if expected_salary else ""
-
-    kw = profile_data.get("target_keywords") or []
-    headline = p_info.get("headline", "") or ""
-    target_pos = profile_data.get("target_position") or (kw[0] if kw else headline.split("|")[0].strip())
-
-    exps = profile_data.get("experiences", []) or []
-    edus = profile_data.get("education", []) or []
-    skills = profile_data.get("skills", []) or []
-
-    now = datetime.now()
-    today_str = f"{now.day:02d} {_month_name(now.month, lang)} {now.year}"
-
-    main_field = next((e.get("field_of_study") for e in edus if e.get("field_of_study")), "")
-    highest_edu_label = f"S1 {_tr(main_field, lang)}".strip() if main_field else ("Bachelor's Degree" if en else "S1")
-
-    if en:
-        ans = {
-            "hobby": pv("hobby") or "Reading, jogging, and taking professional development courses.",
-            "free_time": "Improving my skills through online courses and spending time with family.",
-            "why_apply": "The company's strong reputation and the good fit between my "
-                         + (f"{_tr(main_field, 'en')} " if main_field else "")
-                         + "background, my experience, and the requirements of this position.",
-            "worked_before": "No.",
-            "related": "No.",
-            "psych": "Yes, during a previous recruitment process.",
-            "illness": "No, I am in good health.",
-            "fam_health": "No.",
-            "exp_salary": f"{salary_str} / month (gross, negotiable)" if salary_str else "",
-            "facilities": "BPJS Health, BPJS Employment, and religious holiday allowance (THR) according to company policy.",
-            "join": "Immediately / within a 2-4 week notice period.",
-        }
-    else:
-        ans = {
-            "hobby": pv("hobby") or "Membaca, olahraga jogging, dan mengikuti kursus pengembangan diri.",
-            "free_time": "Mengikuti pelatihan peningkatan skill dan berkumpul bersama keluarga.",
-            "why_apply": "Karena reputasi perusahaan yang sangat baik serta kesesuaian latar belakang "
-                         + (f"{main_field} " if main_field else "")
-                         + "dan pengalaman saya dengan posisi yang dibutuhkan.",
-            "worked_before": "Belum pernah.",
-            "related": "Tidak ada.",
-            "psych": "Pernah, pada proses seleksi rekrutmen sebelumnya.",
-            "illness": "Tidak pernah, kondisi kesehatan sangat baik.",
-            "fam_health": "Tidak ada.",
-            "exp_salary": f"{salary_str} / bulan (Gross, dapat dinegosiasikan)" if salary_str else "",
-            "facilities": "BPJS Kesehatan, BPJS Ketenagakerjaan, dan Tunjangan Hari Raya (THR) sesuai ketentuan perusahaan.",
-            "join": "Siap bergabung segera / 2-4 minggu notice period.",
-        }
-
-    # ------------------------------------------------------------------
-    # Helper Data Pengalaman Kerja & Pendidikan
-    # ------------------------------------------------------------------
-    def get_exp(idx: int) -> Optional[Dict[str, str]]:
-        if idx >= len(exps):
+    def get_exp(self, idx: int) -> Optional[Dict[str, str]]:
+        """Experience `idx` formatted for the form, or None when missing or without a company."""
+        en, lang, is_demo = self.en, self.lang, self.is_demo
+        if idx >= len(self.exps):
             return None
-        e = exps[idx] or {}
+        e = self.exps[idx] or {}
         if not e.get("company"):
             return None
         is_cur = bool(e.get("is_current")) or not e.get("end_year")
@@ -1030,8 +1094,8 @@ def fill_hr_biodata_excel(input_path: str, output_path: str, profile_data: Dict[
             "title_last": e.get("last_title") or title,
             "salary": _fmt_money(salary_raw, lang) if salary_raw else "",
             "summary": bullets[0] if bullets else "",
-            "details": _fit_lines(["- " + b for b in bullets[1:]], text_limit),
-            "full_desc": _fit_lines(bullets, text_limit, sep="; "),
+            "details": _fit_lines(["- " + b for b in bullets[1:]], self.text_limit),
+            "full_desc": _fit_lines(bullets, self.text_limit, sep="; "),
             "reason": e.get("reason_for_leaving") or reason_default,
             "industry": e.get("industry") or (demo_industry.get(idx, "") if is_demo else ""),
             "company_size": str(e.get("company_size", "") or ""),
@@ -1041,653 +1105,718 @@ def fill_hr_biodata_excel(input_path: str, output_path: str, profile_data: Dict[
             "sup_phone": e.get("superior_phone") or "-",
         }
 
-    def find_edu(kinds: List[str]) -> Optional[Dict[str, Any]]:
-        for e in edus:
-            deg = f"{e.get('degree', '')} {e.get('level', '')}".lower()
-            if any(k in deg for k in kinds):
-                return e
-        return None
 
-    demo_sma = {"school": "SMAN 78 Jakarta", "field_of_study": "IPS", "start_year": "2012",
-                "end_year": "2015", "grade": "88.5", "location": "Jakarta"} if is_demo else None
-    edu_map = {
-        "s1": find_edu(["s1", "sarjana", "bachelor"]),
-        "s2": find_edu(["s2", "magister", "master"]),
-        "d3": find_edu(["d3", "d1", "d2", "diploma", "akademi", "academy"]),
-        "sma": find_edu(["sma", "smk", "slta", "high school", "vocational"]) or demo_sma,
+def _questionnaire_answers(a: _Applicant) -> Dict[str, str]:
+    """Standard answers for the recruiter questionnaire rows, keyed by the ids used in _QA_RULES."""
+    main_field, salary_str = a.main_field, a.salary_str
+    if a.en:
+        return {
+            "hobby": a.pv("hobby") or "Reading, jogging, and taking professional development courses.",
+            "free_time": "Improving my skills through online courses and spending time with family.",
+            "why_apply": "The company's strong reputation and the good fit between my "
+                         + (f"{_tr(main_field, 'en')} " if main_field else "")
+                         + "background, my experience, and the requirements of this position.",
+            "worked_before": "No.",
+            "related": "No.",
+            "psych": "Yes, during a previous recruitment process.",
+            "illness": "No, I am in good health.",
+            "fam_health": "No.",
+            "exp_salary": f"{salary_str} / month (gross, negotiable)" if salary_str else "",
+            "facilities": "BPJS Health, BPJS Employment, and religious holiday allowance (THR) according to company policy.",
+            "join": "Immediately / within a 2-4 week notice period.",
+        }
+    return {
+        "hobby": a.pv("hobby") or "Membaca, olahraga jogging, dan mengikuti kursus pengembangan diri.",
+        "free_time": "Mengikuti pelatihan peningkatan skill dan berkumpul bersama keluarga.",
+        "why_apply": "Karena reputasi perusahaan yang sangat baik serta kesesuaian latar belakang "
+                     + (f"{main_field} " if main_field else "")
+                     + "dan pengalaman saya dengan posisi yang dibutuhkan.",
+        "worked_before": "Belum pernah.",
+        "related": "Tidak ada.",
+        "psych": "Pernah, pada proses seleksi rekrutmen sebelumnya.",
+        "illness": "Tidak pernah, kondisi kesehatan sangat baik.",
+        "fam_health": "Tidak ada.",
+        "exp_salary": f"{salary_str} / bulan (Gross, dapat dinegosiasikan)" if salary_str else "",
+        "facilities": "BPJS Kesehatan, BPJS Ketenagakerjaan, dan Tunjangan Hari Raya (THR) sesuai ketentuan perusahaan.",
+        "join": "Siap bergabung segera / 2-4 minggu notice period.",
     }
 
-    def _detect_edu_table_columns(row_idx: int) -> Dict[str, int]:
-        """
-        Mendeteksi kolom tabel Pendidikan Formal secara dinamis dari baris header di atas `row_idx`
-        (maksimal 10 baris ke atas), dengan fallback aman ke standar GSB / ADS.
-        """
-        col_map: Dict[str, int] = {}
-        for hr in range(max(1, row_idx - 10), row_idx):
-            row_texts = [(c, (original_labels.get((hr, c)) or "").lower()) for c in range(1, max_c + 1)]
-            if any(any(k in t for k in ("nama sekolah", "school", "institusi")) for _, t in row_texts):
-                for c, t in row_texts:
-                    if not t:
-                        continue
-                    if any(k in t for k in ("nama sekolah", "school", "institusi", "perguruan")):
-                        col_map["school"] = c
-                    elif any(k in t for k in ("jurusan", "fakultas", "major")):
-                        col_map["major"] = c
-                    elif any(k in t for k in ("lokasi", "kota", "location", "city")):
-                        col_map["location"] = c
-                    elif any(k in t for k in ("ipk", "nilai", "grade", "gpa")):
-                        col_map["grade"] = c
-                    elif any(k in t for k in ("tahun", "year")):
-                        col_map["year"] = c
-                break
-        return col_map
 
-    def write_edu_row(r: int, edu: Dict[str, Any], level: str, en_layout: bool) -> None:
-        school = edu.get("school", "")
-        field = edu.get("field_of_study", "")
-        grade = str(edu.get("grade", "")).split("/")[0].strip()
-        loc = edu.get("location") or city
-        dyn_cols = _detect_edu_table_columns(r)
+# ----------------------------------------------------------------------
+# Tabel Pendidikan Formal
+# ----------------------------------------------------------------------
+def _detect_edu_table_columns(s: _Sheet, row_idx: int) -> Dict[str, int]:
+    """
+    Mendeteksi kolom tabel Pendidikan Formal secara dinamis dari baris header di atas `row_idx`
+    (maksimal 10 baris ke atas), dengan fallback aman ke standar GSB / ADS.
+    """
+    col_map: Dict[str, int] = {}
+    for hr in range(max(1, row_idx - 10), row_idx):
+        row_texts = [(c, (s.labels.get((hr, c)) or "").lower()) for c in range(1, s.max_c + 1)]
+        if any(any(k in t for k in ("nama sekolah", "school", "institusi")) for _, t in row_texts):
+            for c, t in row_texts:
+                if not t:
+                    continue
+                if any(k in t for k in ("nama sekolah", "school", "institusi", "perguruan")):
+                    col_map["school"] = c
+                elif any(k in t for k in ("jurusan", "fakultas", "major")):
+                    col_map["major"] = c
+                elif any(k in t for k in ("lokasi", "kota", "location", "city")):
+                    col_map["location"] = c
+                elif any(k in t for k in ("ipk", "nilai", "grade", "gpa")):
+                    col_map["grade"] = c
+                elif any(k in t for k in ("tahun", "year")):
+                    col_map["year"] = c
+            break
+    return col_map
 
-        if dyn_cols.get("school"):
-            vals: Dict[int, str] = {dyn_cols["school"]: school}
-            if "major" in dyn_cols:
-                if en_layout or en:
-                    vals[dyn_cols["major"]] = _tr(field, "en")
-                else:
-                    prefix = {"s1": "S1 ", "s2": "S2 ", "d3": "D3 "}.get(level, "")
-                    vals[dyn_cols["major"]] = f"{prefix}{field}".strip()
-            if "location" in dyn_cols:
-                vals[dyn_cols["location"]] = loc
-            if "grade" in dyn_cols:
-                vals[dyn_cols["grade"]] = grade
-            if "year" in dyn_cols:
-                if "location" in dyn_cols:  # GSB style: Year of Graduates
-                    vals[dyn_cols["year"]] = str(edu.get("end_year", ""))
-                else:
-                    vals[dyn_cols["year"]] = f"{edu.get('start_year', '')} - {edu.get('end_year', '')}".strip(" -")
-        elif en_layout:
-            vals = {3: school, 6: _tr(field, "en"), 9: loc, 12: grade, 13: str(edu.get("end_year", ""))}
-        else:
-            prefix = {"s1": "S1 ", "s2": "S2 ", "d3": "D3 "}.get(level, "")
-            vals = {3: school, 8: f"{edu.get('start_year', '')} - {edu.get('end_year', '')}".strip(" -"),
-                    9: grade, 10: f"{prefix}{field}".strip()}
 
-        for col, v in vals.items():
-            if v:
-                tgt = get_writable_cell(ws, r, col)
-                tgt.value = v
-        matched_cells.append(f"Pendidikan {level.upper()} -> {get_writable_cell(ws, r, vals and min(vals.keys()) or 3).coordinate} = {school}")
+def _write_edu_row(s: _Sheet, a: _Applicant, r: int, edu: Dict[str, Any], level: str, en_layout: bool) -> None:
+    school = edu.get("school", "")
+    field = edu.get("field_of_study", "")
+    grade = str(edu.get("grade", "")).split("/")[0].strip()
+    loc = edu.get("location") or a.city
+    dyn_cols = _detect_edu_table_columns(s, r)
 
-    # ------------------------------------------------------------------
-    # Deteksi Zona / Section Baris agar Rule Tidak Salah Konteks
-    # ------------------------------------------------------------------
-    non_formal_rows: Set[int] = set()
-    family_parent_rows: Set[int] = set()
-    cur_section = "header"
-    for r in range(1, max_r + 1):
-        row_blob = " ".join((original_labels.get((r, c)) or "").lower() for c in range(1, max_c + 1))
-        if any(k in row_blob for k in ("pendidikan non formal", "non-formal education", "nama kursus / training", "seminar / training")):
-            cur_section = "non_formal_edu"
-        elif any(k in row_blob for k in ("keterampilan dan kemampuan", "3. foreign language", "4. computer program", "pengalaman organisasi")):
-            cur_section = "skills"
-        elif any(k in row_blob for k in ("data orang tua dan saudara", "family structure of your parents")):
-            cur_section = "family_parents"
-        elif any(k in row_blob for k in ("data anggota keluarga", "family composition (husband/wife")):
-            cur_section = "family_spouse"
-        elif any(k in row_blob for k in ("pendidikan formal", "1. formal education", "education level")):
-            cur_section = "formal_edu"
-        elif any(k in row_blob for k in ("riwayat pekerjaan", "employment history")):
-            cur_section = "experience"
+    if dyn_cols.get("school"):
+        vals: Dict[int, str] = {dyn_cols["school"]: school}
+        if "major" in dyn_cols:
+            if en_layout or a.en:
+                vals[dyn_cols["major"]] = _tr(field, "en")
+            else:
+                prefix = {"s1": "S1 ", "s2": "S2 ", "d3": "D3 "}.get(level, "")
+                vals[dyn_cols["major"]] = f"{prefix}{field}".strip()
+        if "location" in dyn_cols:
+            vals[dyn_cols["location"]] = loc
+        if "grade" in dyn_cols:
+            vals[dyn_cols["grade"]] = grade
+        if "year" in dyn_cols:
+            if "location" in dyn_cols:  # GSB style: Year of Graduates
+                vals[dyn_cols["year"]] = str(edu.get("end_year", ""))
+            else:
+                vals[dyn_cols["year"]] = f"{edu.get('start_year', '')} - {edu.get('end_year', '')}".strip(" -")
+    elif en_layout:
+        vals = {3: school, 6: _tr(field, "en"), 9: loc, 12: grade, 13: str(edu.get("end_year", ""))}
+    else:
+        prefix = {"s1": "S1 ", "s2": "S2 ", "d3": "D3 "}.get(level, "")
+        vals = {3: school, 8: f"{edu.get('start_year', '')} - {edu.get('end_year', '')}".strip(" -"),
+                9: grade, 10: f"{prefix}{field}".strip()}
 
-        if cur_section == "non_formal_edu":
-            non_formal_rows.add(r)
-        elif cur_section == "family_parents":
-            family_parent_rows.add(r)
+    for col, v in vals.items():
+        if v:
+            tgt = get_writable_cell(s.ws, r, col)
+            tgt.value = v
+    s.matched.append(f"Pendidikan {level.upper()} -> {get_writable_cell(s.ws, r, vals and min(vals.keys()) or 3).coordinate} = {school}")
 
-    filled_keys: Set[str] = set()
-    id_exp_counter = [0]
 
-    def mark(key: str) -> bool:
-        if key in filled_keys:
-            return False
-        filled_keys.add(key)
-        return True
-
-    def put(label: str, r: int, c: int, value: str) -> None:
-        if not value:
-            return
-        res = write_to_field(ws, r, c, value)
-        if res:
-            matched_cells.append(f"{label} -> {res}")
-
-    # ------------------------------------------------------------------
-    # Pemindaian & Pengisian Field Utama
-    # ------------------------------------------------------------------
-    for r in range(1, max_r + 1):
-        for c in range(1, max_c + 1):
-            text_raw = original_labels.get((r, c))
+# ----------------------------------------------------------------------
+# Pemindaian & Pengisian Field Utama
+# ----------------------------------------------------------------------
+def _scan_fields(s: _Sheet, a: _Applicant) -> None:
+    """Run every label cell through _FIELD_RULES in order; the first rule that returns True handles the cell."""
+    for r in range(1, s.max_r + 1):
+        for c in range(1, s.max_c + 1):
+            text_raw = s.labels.get((r, c))
             if not text_raw:
                 continue
-            cell = ws.cell(row=r, column=c)
+            cell = s.ws.cell(row=r, column=c)
             text = text_raw.lower().strip()
-
-            # --- TANGGAL FORMULIR / SIGNATURE DATE ---
-            if (text in ["tanggal", "tgl", "date"]) and (r < 30 or r > 150) and mark(f"date_{r}"):
-                put("Tanggal Formulir", r, c, today_str)
-                continue
-
-            # --- SIGNATURE FOOTER: "Jakarta, ..." & "(Nama Pelamar)" ---
-            if (text.startswith("jakarta,") or text == "jakarta") and r > 140 and mark("footer_city_date"):
-                cell.value = f"{city}, {today_str}"
-                matched_cells.append(f"Kota & Tanggal Tanda Tangan -> {cell.coordinate} = {city}, {today_str}")
-                continue
-
-            if text in ["(nama pelamar)", "(nama lengkap)", "(alex morgan)"] and r > 140 and mark("footer_applicant_name"):
-                cell.value = f"({full_name})"
-                matched_cells.append(f"Nama Tanda Tangan -> {cell.coordinate} = ({full_name})")
-                continue
-
-            # --- SIGNATURE NAME (GSB Bagian Bawah Form) ---
-            if text == "name" and r > 175 and mark(f"sign_name_{r}"):
-                put("Nama Tanda Tangan", r, c, full_name)
-                continue
-
-            # --- POSISI YANG DILAMAR / APPLIED POSITION ---
-            if any(k in text for k in ["posisi yang dilamar", "jabatan yang dilamar", "applied position", "position applied"]) and mark("applied_pos"):
-                put("Posisi yang Dilamar", r, c, target_pos)
-                continue
-
-            # --- NAMA LENGKAP KANDIDAT / FULL NAME ---
-            if ("nama lengkap" in text or text == "full name") and r < 26 and mark("full_name"):
-                if not any(k in text for k in ["ayah", "ibu", "suami", "istri", "anak", "atasan", "pasangan", "darurat", "saudara"]):
-                    put("Nama Lengkap", r, c, full_name)
-                    continue
-
-            # --- NAMA PANGGILAN / NICKNAME ---
-            if ("nama panggilan" in text or text in ["panggilan", "nickname"]) and r < 30 and mark("nickname"):
-                if not any(k in text for k in ["ayah", "ibu", "anak"]):
-                    put("Nama Panggilan", r, c, nickname)
-                    continue
-
-            # --- JENIS KELAMIN / GENDER (field teks) ---
-            if ("jenis kelamin" in text or text in ["jk", "sex", "gender"]) and r < 40 and mark("gender"):
-                put("Jenis Kelamin", r, c, gender_text)
-                continue
-
-            # --- TEMPAT & TANGGAL LAHIR / PLACE, DATE OF BIRTH ---
-            if any(k in text for k in ["tempat/tanggal lahir", "tempat, tanggal lahir", "ttl", "tempat / tanggal lahir", "place, date of birth", "date of birth"]) and r < 26 and mark("dob"):
-                if not any(k in text for k in ["ayah", "ibu", "anak", "suami", "istri"]):
-                    put("Tempat/Tgl Lahir", r, c, birth_info)
-                    continue
-
-            # --- AGAMA / RELIGION ---
-            if text in ["agama", "religion"] and r < 40 and mark("religion"):
-                put("Agama", r, c, religion)
-                continue
-
-            # --- GOLONGAN DARAH / BLOOD TYPE ---
-            if text in ["golongan darah", "blood type"] and r < 45 and mark("blood_type"):
-                put("Golongan Darah", r, c, blood_type)
-                continue
-
-            # --- TINGGI & BERAT BADAN (Gabungan maupun Terpisah) ---
-            if ("tinggi badan" in text and "berat badan" in text) and r < 45 and mark("height_weight"):
-                put("Tinggi / Berat Badan", r, c, height_weight_combined)
-                continue
-
-            if text in ["tinggi badan", "height"] and r < 45 and mark("height"):
-                put("Tinggi Badan", r, c, height_str)
-                continue
-
-            if text in ["berat badan", "weight"] and r < 45 and mark("weight"):
-                put("Berat Badan", r, c, weight_str)
-                continue
-
-            # --- SIM A / SIM C (DRIVING LICENSE) ---
-            if ("sim a" in text or "sim c" in text or text in ["sim", "driving license"]) and r < 45 and mark("sim"):
-                put("SIM", r, c, sim_val)
-                continue
-
-            # --- NO HANDPHONE KANDIDAT / TELEPHONE AND MOBILE NO. ---
-            if any(k in text for k in ["nomor handphone", "no handphone", "no hp", "no. hp", "nomor hp", "no. handphone", "no telepon", "telepon", "telephone and mobile", "mobile no", "whatsapp", "no. wa", "phone number", "handphone"]) and r < 40 and mark("phone"):
-                if not any(k in text for k in ["atasan", "darurat", "kantor", "perusahaan", "keluarga", "orang tua"]):
-                    phone_out = phone if has_separate_email_field else " / ".join(x for x in [phone, email] if x)
-                    put("Nomor Telepon & Kontak", r, c, phone_out)
-                    continue
-
-            # --- EMAIL KANDIDAT ---
-            if any(k in text for k in ["alamat email", "email", "e-mail"]) and r < 40 and mark("email"):
-                if not any(k in text for k in ["perusahaan", "kantor", "atasan"]):
-                    put("Alamat Email", r, c, email)
-                    continue
-
-            # --- LINKEDIN / SOCIAL MEDIA ---
-            if ("linkedin" in text and not any(k in text for k in ["perusahaan", "kantor"])) and mark("linkedin"):
-                if linkedin:
-                    if text.endswith(":"):
-                        cell.value = f"LinkedIn : {linkedin}"
-                        matched_cells.append(f"LinkedIn -> {cell.coordinate} = {linkedin}")
-                    else:
-                        put("LinkedIn", r, c, linkedin)
-                continue
-
-            if text in ["ig :", "instagram", "instagram :"] and mark("instagram"):
-                if instagram:
-                    if text.endswith(":"):
-                        cell.value = f"IG : {instagram}"
-                        matched_cells.append(f"Instagram -> {cell.coordinate} = {instagram}")
-                    else:
-                        put("Instagram", r, c, instagram)
-                continue
-
-            # --- ALAMAT DOMISILI / CURRENT ADDRESS ---
-            if any(k in text for k in ["alamat domisili", "domisili", "alamat saat ini", "alamat tempat tinggal", "current address"]) and mark("curr_addr"):
-                put("Alamat Domisili", r, c, address)
-                continue
-
-            # --- ALAMAT KTP / ADDRESS ACCORDING TO PERSONAL IDENTITY ---
-            if any(k in text for k in ["alamat sesuai ktp", "alamat ktp", "address according to personal identity"]) and mark("ktp_addr"):
-                put("Alamat KTP", r, c, ktp_address)
-                continue
-
-            # --- NO KTP / ID NUMBER / TIN (word-boundary \bnik\b agar tidak tabrakan dengan 'pernikahan') ---
-            if (any(k in text for k in ["no ktp", "nomor ktp", "no. ktp", "id number / tin", "id number"]) or re.search(r"\bnik\b", text)) and r < 45 and mark("ktp_no"):
-                put("No KTP / NIK", r, c, ktp_num)
-                continue
-
-            # --- STATUS TEMPAT TINGGAL ---
-            if "status tempat tinggal" in text and mark("res_status"):
-                put("Status Tempat Tinggal", r, c, residence_status)
-                continue
-
-            # --- STATUS PERKAWINAN / MARITAL STATUS (field teks) ---
-            if any(k in text for k in ["status perkawinan", "status pernikahan", "status marital", "marital status"]) and mark("marital"):
-                put("Status Perkawinan", r, c, marital_text)
-                continue
-
-            # --- KEWARGANEGARAAN / NATIONALITY ---
-            if any(k in text for k in ["kewarganegaraan", "nationality", "citizenship"]) and r < 45 and mark("nationality"):
-                put("Kewarganegaraan", r, c, pv("nationality", "Indonesia" if not en else "Indonesian"))
-                continue
-
-            # --- KOTA / KABUPATEN ---
-            if any(k in text for k in ["kota / kabupaten", "kota/kabupaten", "kota domisili"]) or (text in ["kota", "city"]):
-                if not any(k in text for k in ["lahir", "perusahaan"]) and r < 45 and mark("city"):
-                    put("Kota", r, c, city)
-                    continue
-
-            # --- PENDIDIKAN TERAKHIR / UNIVERSITAS / JURUSAN / IPK / TAHUN LULUS (form key-value) ---
-            edu0 = edus[0] if edus else {}
-            if any(k in text for k in ["pendidikan terakhir", "last education", "highest education"]) and r < 50 and mark("last_edu"):
-                put("Pendidikan Terakhir", r, c, highest_edu_label)
-                continue
-            if any(k in text for k in ["universitas", "institusi", "perguruan tinggi", "university"]) and r < 50 and mark("edu_inst"):
-                inst = edu0.get("institution") or edu0.get("school") or ""
-                if inst:
-                    put("Universitas / Institusi", r, c, inst)
-                continue
-            if any(k in text for k in ["jurusan", "program studi", "major", "field of study"]) and r < 50 and mark("edu_major"):
-                maj = edu0.get("major") or edu0.get("field_of_study") or main_field or ""
-                if maj:
-                    put("Jurusan", r, c, maj)
-                continue
-            if any(k in text for k in ["ipk", "gpa", "nilai akhir"]) and r < 50 and mark("edu_gpa"):
-                gpa = str(edu0.get("gpa") or "").strip()
-                if gpa:
-                    put("IPK / Nilai Akhir", r, c, gpa)
-                continue
-            if any(k in text for k in ["tahun lulus", "graduation year"]) and r < 50 and mark("edu_grad"):
-                grad = str(edu0.get("graduation_year") or edu0.get("end_year") or "").strip()
-                if grad:
-                    put("Tahun Lulus", r, c, grad)
-                continue
-
-            # --- PENGALAMAN KERJA / GAJI / NOTICE PERIOD / SKILLS / BAHASA / RINGKASAN ---
-            if any(k in text for k in ["pengalaman kerja", "years of experience", "lama pengalaman"]) and r < 55 and mark("exp_years"):
-                yrs = str(p_info.get("years_experience") or profile_data.get("years_experience") or (f"{len(exps) * 2}+ Tahun" if exps else "")).strip()
-                if yrs:
-                    put("Pengalaman Kerja", r, c, yrs)
-                continue
-            if any(k in text for k in ["gaji yang diharapkan", "ekspektasi gaji", "expected salary"]) and r < 55 and mark("exp_salary_kv"):
-                sal_val = salary_str or pv("expected_salary")
-                if sal_val:
-                    put("Ekspektasi Gaji", r, c, sal_val)
-                continue
-            if any(k in text for k in ["ketersediaan bergabung", "notice period", "mulai bekerja"]) and r < 55 and mark("notice_kv"):
-                notice_val = pv("notice_period") or ("Segera / 1 Bulan Notice" if not en else "Immediate / 1 Month Notice")
-                put("Ketersediaan Bergabung", r, c, notice_val)
-                continue
-            if any(k in text for k in ["keahlian utama", "skills", "kompetensi"]) and r < 60 and mark("skills_kv"):
-                sk_str = ", ".join(str(s) for s in skills[:10]) if isinstance(skills, list) else str(skills)
-                if sk_str:
-                    put("Keahlian Utama", r, c, sk_str)
-                continue
-            if any(k in text for k in ["bahasa yang dikuasai", "languages"]) and r < 60 and mark("lang_kv"):
-                put("Bahasa", r, c, "Bahasa Indonesia (Aktif), English (Profesional)")
-                continue
-            if any(k in text for k in ["ringkasan profil", "tentang saya", "about me", "profile summary"]) and not text.startswith(("i.", "ii.", "iii.", "iv.", "v.")) and r < 60 and mark("summary_kv"):
-                summ = (profile_data.get("summary") or p_info.get("summary") or headline or "").strip()
-                if summ:
-                    put("Ringkasan Profil", r, c, summ)
-                continue
-
-            # --- SUSUNAN KELUARGA ORANG TUA (TERMASUK DIRI SENDIRI: ANAK 1 / 1st Child) ---
-            if r in family_parent_rows and text in ["anak 1", "1st child"] and mark("family_self_row"):
-                # Petakan kolom dari baris header tabel keluarga di atasnya
-                fam_cols = {3: full_name, 6: gender_code, 7: birth_info, 9: highest_edu_label, 10: target_pos}
-                if en:
-                    fam_cols = {3: full_name, 5: gender_code, 7: birth_info, 9: highest_edu_label, 12: target_pos}
-                for fc, fv in fam_cols.items():
-                    if fv:
-                        ftgt = get_writable_cell(ws, r, fc)
-                        if _is_placeholder(ftgt.value):
-                            ftgt.value = fv
-                # Jika ada sel terpisah untuk tanggal lahir di H56 (seperti pada ADS_INT), bersihkan jika sudah digabung di G56
-                matched_cells.append(f"Data Keluarga (Diri Sendiri) -> {get_writable_cell(ws, r, 3).coordinate} = {full_name}")
-                continue
-
-            # --- KETERAMPILAN KOMPUTER & BAHASA (Hanya di luar tabel Kursus/Non-Formal!) ---
-            if r not in non_formal_rows:
-                if "microsoft word" in text and mark(f"msword_{r}"):
-                    put("Microsoft Word", r, c, "Good" if en else "Mampu")
-                    for col_b in range(c + 1, max_c):
-                        b_lab = (original_labels.get((r, col_b)) or "").lower()
-                        if "inggris" in b_lab:
-                            put("Bahasa Inggris", r, col_b, "Pasif / Menengah")
-                        elif "indonesia" in b_lab:
-                            put("Bahasa Indonesia", r, col_b, "Aktif")
-                    continue
-
-                if "microsoft excel" in text and mark(f"msexcel_{r}"):
-                    put("Microsoft Excel", r, c, "Good (Advanced)" if en else "Mampu (Advanced)")
-                    for col_b in range(c + 1, max_c):
-                        b_lab = (original_labels.get((r, col_b)) or "").lower()
-                        if "mandarin" in b_lab:
-                            put("Bahasa Mandarin", r, col_b, "Tidak")
-                        elif "inggris" in b_lab:
-                            put("Bahasa Inggris", r, col_b, "Pasif / Menengah")
-                    continue
-
-                if ("power point" in text or "powerpoint" in text) and mark(f"ppt_{r}"):
-                    put("PowerPoint", r, c, "Good" if en else "Mampu")
-                    for col_b in range(c + 1, max_c):
-                        b_lab = (original_labels.get((r, col_b)) or "").lower()
-                        if "mandarin" in b_lab:
-                            put("Bahasa Mandarin", r, col_b, "Tidak")
-                    continue
-
-            # --- TABEL BAHASA ASING (3. FOREIGN LANGUAGE - GSB FORM) ---
-            if "3. foreign language" in text and mark("gsb_lang"):
-                row_lang = r + 3
-                c_lang = get_writable_cell(ws, row_lang, 1)
-                if not str(c_lang.value or "").strip():
-                    c_lang.value = "English"
-                    _mark_option(ws, row_lang - 1, row_lang, "good", side="below", nth=1)
-                    _mark_option(ws, row_lang - 1, row_lang, "good", side="below", nth=2)
-                    matched_cells.append(f"Bahasa Asing -> {c_lang.coordinate} = English (Good)")
-                continue
-
-            # --- TABEL PROGRAM KOMPUTER (4. COMPUTER PROGRAM - GSB FORM) ---
-            if "4. computer program" in text and mark("gsb_comp"):
-                programs = [("Microsoft Office (Excel, Word, PowerPoint)",
-                             "Pivot Table, VLOOKUP, reporting" if en else "Pivot Table, VLOOKUP, pelaporan")]
-                acc_sw = [s for s in skills if any(k in s.lower() for k in ["accurate", "zahir", "sap", "myob", "jurnal", "odoo"])]
-                if acc_sw:
-                    programs.append((", ".join(acc_sw), "Accounting software" if en else "Software akuntansi"))
-                tax_sw = [s for s in skills if any(k in s.lower() for k in ["e-faktur", "e-bupot", "djp"])]
-                if tax_sw:
-                    programs.append((", ".join(tax_sw), "Tax reporting applications" if en else "Aplikasi pelaporan pajak"))
-                for k, (prog, desc) in enumerate(programs[:3]):
-                    row_cp = r + 3 + k
-                    c_cp = get_writable_cell(ws, row_cp, 1)
-                    if str(c_cp.value or "").strip():
-                        break
-                    c_cp.value = prog
-                    _mark_option(ws, r + 2, row_cp, "good", side="below", nth=1)
-                    get_writable_cell(ws, row_cp, 10).value = desc
-                    matched_cells.append(f"Program Komputer {k + 1} -> {c_cp.coordinate} = {prog} (Good)")
-                continue
-
-            # --- TABEL PENDIDIKAN FORMAL ---
-            if any(k in text for k in ["universitas (si)", "universitas (s1)", "sarjana (s1)", "strata 1", "university (bachelor"]) and mark("edu_s1"):
-                if edu_map["s1"]:
-                    write_edu_row(r, edu_map["s1"], "s1", "bachelor" in text)
-                continue
-            if any(k in text for k in ["university (master", "magister (s2)", "pascasarjana (s2)", "universitas (s2)", "universitas (sii)"]) and mark("edu_s2"):
-                if edu_map["s2"]:
-                    write_edu_row(r, edu_map["s2"], "s2", "master" in text)
-                continue
-            if (text in ["academy", "akademi", "diploma", "akademi (d3)", "diploma (d3)"] or "(di/dii/diii)" in text or "universitas (d3)" in text) and mark("edu_d3"):
-                if edu_map["d3"]:
-                    write_edu_row(r, edu_map["d3"], "d3", en)
-                continue
-            if text in ["sma/smk", "sma", "smk", "high / vocational school", "high school"] and r not in family_parent_rows and mark("edu_sma"):
-                if edu_map["sma"]:
-                    write_edu_row(r, edu_map["sma"], "sma", "high" in text)
-                continue
-
-            # --- RIWAYAT PEKERJAAN: ENGLISH (Company Name (N)) ---
-            m_comp = re.search(r"company name\s*\((\d+)\)", text)
-            if m_comp and mark(f"exp_{r}"):
-                exp_idx = int(m_comp.group(1)) - 1
-                ex = get_exp(exp_idx)
-                if not ex:
-                    continue
-                n = exp_idx + 1
-                put(f"Pengalaman {n} (Perusahaan)", r, c, ex["company"])
-                for (lr, lc), lab in original_labels.items():
-                    if lr == r and lc != c and "number of employees" in lab.lower():
-                        put(f"Pengalaman {n} (Jumlah Karyawan)", lr, lc, ex["company_size"])
-                for row in range(r + 1, min(r + 18, max_r + 1)):
-                    lab = (original_labels.get((row, c)) or "").lower()
-                    if not lab:
-                        continue
-                    if "company name" in lab:
-                        break
-                    if lab == "address":
-                        put(f"Pengalaman {n} (Alamat)", row, c, ex["address"])
-                    elif lab == "phone":
-                        put(f"Pengalaman {n} (Telepon)", row, c, ex["phone"])
-                    elif "duration" in lab:
-                        put(f"Pengalaman {n} (Periode)", row, c, ex["period"])
-                    elif "initial position" in lab or "last position" in lab:
-                        first = "initial" in lab
-                        put(f"Pengalaman {n} (Jabatan {'Awal' if first else 'Akhir'})", row, c,
-                            ex["title_first"] if first else ex["title_last"])
-                        for (lr, lc), sub_lab in original_labels.items():
-                            if lr == row and "subordinates" in sub_lab.lower():
-                                put(f"Pengalaman {n} (Jumlah Bawahan)", lr, lc, ex["subordinates"])
-                    elif "salary" in lab:
-                        put(f"Pengalaman {n} (Gaji)", row, c, ex["salary"])
-                    elif "direct superior" in lab:
-                        for (lr, lc), sup_lab in original_labels.items():
-                            if lr != row:
-                                continue
-                            if sup_lab.lower() == "position":
-                                put(f"Pengalaman {n} (Jabatan Atasan)", lr, lc, ex["sup_title"])
-                            elif sup_lab.lower() == "name":
-                                put(f"Pengalaman {n} (Nama Atasan)", lr, lc, ex["sup_name"])
-                    elif "job description" in lab:
-                        put(f"Pengalaman {n} (Deskripsi Tugas)", row, c, ex["summary"])
-                        if ex["details"] and row + 1 <= max_r:
-                            blk = get_writable_cell(ws, row + 1, c)
-                            if not str(blk.value or "").strip() and not original_labels.get((row + 1, c)):
-                                blk.value = ex["details"]
-                                matched_cells.append(f"Pengalaman {n} (Detail Tugas) -> {blk.coordinate}")
-                    elif "reason" in lab:
-                        put(f"Pengalaman {n} (Alasan Keluar)", row, c, ex["reason"])
-                continue
-
-            # --- RIWAYAT PEKERJAAN: BAHASA INDONESIA (Nama Perusahaan) ---
-            if "nama perusahaan" in text and mark(f"exp_{r}"):
-                exp_idx = id_exp_counter[0]
-                id_exp_counter[0] += 1
-                ex = get_exp(exp_idx)
-                if not ex:
-                    continue
-                n = exp_idx + 1
-                put(f"Pengalaman {n} (Perusahaan)", r, c, ex["company"])
-                for row in range(r + 1, min(r + 12, max_r + 1)):
-                    lab = (original_labels.get((row, c)) or "").lower()
-                    if not lab:
-                        continue
-                    if "nama perusahaan" in lab:
-                        break
-                    if "jenis usaha" in lab:
-                        put(f"Pengalaman {n} (Jenis Usaha)", row, c, ex["industry"])
-                    elif "jabatan awal" in lab:
-                        put(f"Pengalaman {n} (Jabatan Awal)", row, c, ex["title_first"])
-                        for col_y in range(c + 1, max_c + 1):
-                            if (original_labels.get((row, col_y)) or "").strip().lower() == "tahun":
-                                put(f"Pengalaman {n} (Tahun Jabatan Awal)", row, col_y, ex["start_year"])
-                    elif "jabatan terakhir" in lab:
-                        put(f"Pengalaman {n} (Jabatan Akhir)", row, c, ex["title_last"])
-                        for col_y in range(c + 1, max_c + 1):
-                            if (original_labels.get((row, col_y)) or "").strip().lower() == "tahun":
-                                put(f"Pengalaman {n} (Tahun Jabatan Akhir)", row, col_y, ex["end_year"])
-                    elif "gaji" in lab:
-                        put(f"Pengalaman {n} (Gaji Terakhir)", row, c, ex["salary"])
-                    elif "masuk" in lab:
-                        put(f"Pengalaman {n} (Tgl Masuk)", row, c, ex["start_full"])
-                    elif "berakhir" in lab and "alasan" not in lab:
-                        put(f"Pengalaman {n} (Tgl Berakhir)", row, c, ex["end_full"])
-                    elif "nama atasan" in lab:
-                        sup_val = ex["sup_title"] if (ex["sup_name"] in ("", "-") and ex["sup_title"]) else \
-                            " - ".join(x for x in [ex["sup_name"], ex["sup_title"]] if x and x != "-")
-                        put(f"Pengalaman {n} (Atasan)", row, c, sup_val or "-")
-                    elif "handphone atasan" in lab or "telepon atasan" in lab:
-                        put(f"Pengalaman {n} (Kontak Atasan)", row, c, ex["sup_phone"] or "-")
-                    elif "alasan" in lab:
-                        put(f"Pengalaman {n} (Alasan Keluar)", row, c, ex["reason"])
-                continue
-
-            # --- KUESIONER & PERTANYAAN REKRUTER (INDONESIA & ENGLISH) ---
-            qa_rules = [
-                ("what is your hobby", "hobby", "Hobi"),
-                ("how do you spend your free time", "free_time", "Waktu Luang"),
-                ("why did you decide to apply for a job", "why_apply", "Alasan Melamar"),
-                ("have you ever worked at", "worked_before", "Pernah Bekerja Sebelumnya"),
-                ("are you related to any of our employees", "related", "Kerabat di Perusahaan"),
-                ("have you ever taken a psychological test", "psych", "Riwayat Psikotes"),
-                ("have you ever suffered from an illness", "illness", "Riwayat Kesehatan"),
-                ("anyone in your family who often get health problems", "fam_health", "Kesehatan Keluarga"),
-                ("expected salary:", "exp_salary", "Ekspektasi Gaji"),
-                ("other facilities you expect", "facilities", "Fasilitas Diharapkan"),
-                ("when are you willing to join", "join", "Kesiapan Bergabung"),
-            ]
-            hit = next((q for q in qa_rules if q[0] in text), None)
-            if hit and mark(hit[1]):
-                put(hit[2], r, c, ans[hit[1]])
-                continue
-
-            if "darimana anda mendengar lowongan" in text and mark("source_id"):
-                target_ans = get_writable_cell(ws, r + 1, c)
-                target_ans.value = "Mendapatkan informasi lowongan dari portal resmi JobStreet dan LinkedIn."
-                matched_cells.append(f"Sumber Lowongan -> {target_ans.coordinate} = JobStreet & LinkedIn")
-                continue
-
-            if ("berapa besaran gaji yang diharapkan" in text or "gaji yang diharapkan?" in text) and mark("sal_essay_id"):
-                if salary_str:
-                    target_ans = get_writable_cell(ws, r + 1, c)
-                    target_ans.value = f"{salary_str} (Terbuka untuk negosiasi sesuai tanggung jawab & standar perusahaan)."
-                    matched_cells.append(f"Expected Salary (Essay) -> {target_ans.coordinate} = {salary_str}")
-                continue
-
-            if "apakah anda memiliki kenalan di perusahaan ini" in text and mark("rel_essay_id"):
-                target_ans = get_writable_cell(ws, r + 1, c)
-                target_ans.value = "Tidak ada."
-                matched_cells.append(f"Kenalan di Perusahaan -> {target_ans.coordinate} = Tidak ada")
-                continue
-
-            if ("3 alasan kenapa kami harus menerima anda" in text or "kenapa kami harus menerima anda" in text) and mark("3reasons_id"):
-                edu_txt = f"S1 {main_field}" if main_field else "pendidikan"
-                points = [
-                    f"1. Memiliki latar belakang {edu_txt} yang sesuai dengan kebutuhan posisi.",
-                    f"2. Berpengalaman di {len(exps)} perusahaan" + (f", terakhir sebagai {exps[0].get('title')}." if exps and exps[0].get('title') else "."),
-                    "3. Teliti, berintegritas tinggi, dan konsisten menyelesaikan pekerjaan tepat waktu.",
-                ]
-                for k, pt in enumerate(points, 1):
-                    get_writable_cell(ws, r + k, c).value = pt
-                matched_cells.append(f"Alasan Menerima Anda (Poin 1-3) -> Baris {r + 1} s/d {r + 3}")
-                continue
-
-            if "kapan anda siap bergabung" in text and mark("join_essay_id"):
-                target_ans = get_writable_cell(ws, r + 1, c)
-                target_ans.value = "Siap bergabung dalam 1 bulan (30 hari) atau sesuai kesepakatan notice period."
-                matched_cells.append(f"Kesiapan Bergabung -> {target_ans.coordinate} = 1 Bulan / Negosiasi")
-                continue
-
-    # ------------------------------------------------------------------
-    # Kotak Pilihan (Checkbox) — Tanda "X" di Kotak Sebelah Opsi
-    # ------------------------------------------------------------------
-    def tick(desc: str, row: int, options: List[str], side: str = "left") -> bool:
-        res = _mark_option(ws, row, row, options, side=side)
-        if res:
-            matched_cells.append(f"{desc} -> {res} = X")
-            return True
-        return False
-
-    def rows_with(pred) -> List[int]:
-        return sorted({lr for (lr, lc), lab in original_labels.items() if pred(_norm_label(lab))})
-
-    if "gender" not in filled_keys:
-        want = ["female", "perempuan", "wanita"] if is_female else ["male", "laki-laki", "laki - laki", "pria"]
-        for row in rows_with(lambda s: s in ("female", "perempuan", "wanita")):
-            if row < 40 and tick("Jenis Kelamin", row, want):
-                break
-
-    if "marital" not in filled_keys:
-        opts = {"single": ["single", "lajang", "belum menikah"], "married": ["married", "menikah", "kawin"],
-                "divorced": ["divorced", "cerai"]}[marital_key]
-        for row in rows_with(lambda s: s in ("married", "menikah", "kawin")):
-            if row < 40 and tick("Status Perkawinan", row, opts):
-                break
-
-    for row in rows_with(lambda s: "information source" in s or "sumber informasi" in s):
-        tick("Sumber Informasi", row, ["internet"])
-
-    for row in rows_with(lambda s: "placed outside the city" in s or "ditempatkan di luar kota" in s):
-        tick("Bersedia di Luar Kota", row, ["yes", "ya", "bersedia"])
-
-    for row in rows_with(lambda s: "preferred work environment" in s or "lingkungan kerja" in s):
-        tick("Lingkungan Kerja", row, ["office", "kantor"])
-
-    # Minat kerja (Interest in Work): beri nomor urut "1" pada bidang yang paling sesuai
-    interest_rows = rows_with(lambda s: "give your choices in order" in s or "pilihan sesuai urutan" in s)
-    if interest_rows:
-        target_txt = " ".join([target_pos, headline] + list(kw)).lower()
-        cats = [
-            (["finance", "accounting", "akuntan", "tax", "pajak", "keuangan"], ["finance"]),
-            (["it ", "software", "developer", "engineer", "programmer", "data"], ["it"]),
-            (["marketing", "sales", "pemasaran"], ["marketing"]),
-            (["hr", "human resource", "recruit", "general affair"], ["hrd"]),
-            (["warehouse", "gudang", "logistic"], ["warehouse"]),
-            (["ppic", "planning"], ["ppic"]),
-            (["maintenance", "mekanik", "teknisi"], ["maintenance"]),
-            (["production", "produksi", "manufactur"], ["manufacturing"]),
-        ]
-        choice = next((opt for keys, opt in cats if any(k in target_txt for k in keys)), None)
-        if choice:
-            start = interest_rows[0]
-            for row in range(start + 1, min(start + 6, max_r + 1)):
-                res = _mark_option(ws, row, row, choice, side="right", mark_text="1", prefix_match=True)
-                if res:
-                    matched_cells.append(f"Minat Bidang Kerja -> {res} = 1")
+            for rule in _FIELD_RULES:
+                if rule(s, a, r, c, text, cell):
                     break
 
-    if is_biff8_xls:
-        biff_updates: Dict[Tuple[int, int], str] = {}
-        for _r in range(1, max_r + 1):
-            for _c in range(1, max_c + 1):
-                _cell = ws.cell(row=_r, column=_c)
-                if not isinstance(_cell, MergedCell) and _cell.value is not None:
-                    if _cell.value != orig_cell_values.get((_r, _c)):
-                        biff_updates[(_r, _c)] = str(_cell.value)
-        patch_biff8_xls_in_place(input_path, output_path, biff_updates)
-    else:
-        wb.save(output_path)
-    return len(matched_cells), matched_cells
+
+# Each rule gets (sheet, applicant, row, col, lowercased label, label cell) and returns True when it handled
+# the cell, which stops the remaining rules for that cell (the original if/continue chain, in the same order).
+def _rule_signature(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """Form date, signature city/date footer and signature name."""
+    # --- TANGGAL FORMULIR / SIGNATURE DATE ---
+    if (text in ["tanggal", "tgl", "date"]) and (r < 30 or r > 150) and s.mark(f"date_{r}"):
+        s.put("Tanggal Formulir", r, c, a.today_str)
+        return True
+
+    # --- SIGNATURE FOOTER: "Jakarta, ..." & "(Nama Pelamar)" ---
+    if (text.startswith("jakarta,") or text == "jakarta") and r > 140 and s.mark("footer_city_date"):
+        cell.value = f"{a.city}, {a.today_str}"
+        s.matched.append(f"Kota & Tanggal Tanda Tangan -> {cell.coordinate} = {a.city}, {a.today_str}")
+        return True
+
+    if text in ["(nama pelamar)", "(nama lengkap)", "(alex morgan)"] and r > 140 and s.mark("footer_applicant_name"):
+        cell.value = f"({a.full_name})"
+        s.matched.append(f"Nama Tanda Tangan -> {cell.coordinate} = ({a.full_name})")
+        return True
+
+    # --- SIGNATURE NAME (GSB Bagian Bawah Form) ---
+    if text == "name" and r > 175 and s.mark(f"sign_name_{r}"):
+        s.put("Nama Tanda Tangan", r, c, a.full_name)
+        return True
+    return False
+
+
+def _rule_personal(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """Applied position, names, gender, birth, religion, blood type, body size, SIM."""
+    # --- POSISI YANG DILAMAR / APPLIED POSITION ---
+    if any(k in text for k in ["posisi yang dilamar", "jabatan yang dilamar", "applied position", "position applied"]) and s.mark("applied_pos"):
+        s.put("Posisi yang Dilamar", r, c, a.target_pos)
+        return True
+
+    # --- NAMA LENGKAP KANDIDAT / FULL NAME ---
+    if ("nama lengkap" in text or text == "full name") and r < 26 and s.mark("full_name"):
+        if not any(k in text for k in ["ayah", "ibu", "suami", "istri", "anak", "atasan", "pasangan", "darurat", "saudara"]):
+            s.put("Nama Lengkap", r, c, a.full_name)
+            return True
+
+    # --- NAMA PANGGILAN / NICKNAME ---
+    if ("nama panggilan" in text or text in ["panggilan", "nickname"]) and r < 30 and s.mark("nickname"):
+        if not any(k in text for k in ["ayah", "ibu", "anak"]):
+            s.put("Nama Panggilan", r, c, a.nickname)
+            return True
+
+    # --- JENIS KELAMIN / GENDER (field teks) ---
+    if ("jenis kelamin" in text or text in ["jk", "sex", "gender"]) and r < 40 and s.mark("gender"):
+        s.put("Jenis Kelamin", r, c, a.gender_text)
+        return True
+
+    # --- TEMPAT & TANGGAL LAHIR / PLACE, DATE OF BIRTH ---
+    if any(k in text for k in ["tempat/tanggal lahir", "tempat, tanggal lahir", "ttl", "tempat / tanggal lahir", "place, date of birth", "date of birth"]) and r < 26 and s.mark("dob"):
+        if not any(k in text for k in ["ayah", "ibu", "anak", "suami", "istri"]):
+            s.put("Tempat/Tgl Lahir", r, c, a.birth_info)
+            return True
+
+    # --- AGAMA / RELIGION ---
+    if text in ["agama", "religion"] and r < 40 and s.mark("religion"):
+        s.put("Agama", r, c, a.religion)
+        return True
+
+    # --- GOLONGAN DARAH / BLOOD TYPE ---
+    if text in ["golongan darah", "blood type"] and r < 45 and s.mark("blood_type"):
+        s.put("Golongan Darah", r, c, a.blood_type)
+        return True
+
+    # --- TINGGI & BERAT BADAN (Gabungan maupun Terpisah) ---
+    if ("tinggi badan" in text and "berat badan" in text) and r < 45 and s.mark("height_weight"):
+        s.put("Tinggi / Berat Badan", r, c, a.height_weight_combined)
+        return True
+
+    if text in ["tinggi badan", "height"] and r < 45 and s.mark("height"):
+        s.put("Tinggi Badan", r, c, a.height_str)
+        return True
+
+    if text in ["berat badan", "weight"] and r < 45 and s.mark("weight"):
+        s.put("Berat Badan", r, c, a.weight_str)
+        return True
+
+    # --- SIM A / SIM C (DRIVING LICENSE) ---
+    if ("sim a" in text or "sim c" in text or text in ["sim", "driving license"]) and r < 45 and s.mark("sim"):
+        s.put("SIM", r, c, a.sim_val)
+        return True
+    return False
+
+
+def _rule_contact(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """Phone, email, LinkedIn and Instagram."""
+    # --- NO HANDPHONE KANDIDAT / TELEPHONE AND MOBILE NO. ---
+    if any(k in text for k in ["nomor handphone", "no handphone", "no hp", "no. hp", "nomor hp", "no. handphone", "no telepon", "telepon", "telephone and mobile", "mobile no", "whatsapp", "no. wa", "phone number", "handphone"]) and r < 40 and s.mark("phone"):
+        if not any(k in text for k in ["atasan", "darurat", "kantor", "perusahaan", "keluarga", "orang tua"]):
+            phone_out = a.phone if s.has_separate_email_field else " / ".join(x for x in [a.phone, a.email] if x)
+            s.put("Nomor Telepon & Kontak", r, c, phone_out)
+            return True
+
+    # --- EMAIL KANDIDAT ---
+    if any(k in text for k in ["alamat email", "email", "e-mail"]) and r < 40 and s.mark("email"):
+        if not any(k in text for k in ["perusahaan", "kantor", "atasan"]):
+            s.put("Alamat Email", r, c, a.email)
+            return True
+
+    # --- LINKEDIN / SOCIAL MEDIA ---
+    if ("linkedin" in text and not any(k in text for k in ["perusahaan", "kantor"])) and s.mark("linkedin"):
+        if a.linkedin:
+            if text.endswith(":"):
+                cell.value = f"LinkedIn : {a.linkedin}"
+                s.matched.append(f"LinkedIn -> {cell.coordinate} = {a.linkedin}")
+            else:
+                s.put("LinkedIn", r, c, a.linkedin)
+        return True
+
+    if text in ["ig :", "instagram", "instagram :"] and s.mark("instagram"):
+        if a.instagram:
+            if text.endswith(":"):
+                cell.value = f"IG : {a.instagram}"
+                s.matched.append(f"Instagram -> {cell.coordinate} = {a.instagram}")
+            else:
+                s.put("Instagram", r, c, a.instagram)
+        return True
+    return False
+
+
+def _rule_address_and_status(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """Addresses, ID number, residence/marital status, nationality, city."""
+    # --- ALAMAT DOMISILI / CURRENT ADDRESS ---
+    if any(k in text for k in ["alamat domisili", "domisili", "alamat saat ini", "alamat tempat tinggal", "current address"]) and s.mark("curr_addr"):
+        s.put("Alamat Domisili", r, c, a.address)
+        return True
+
+    # --- ALAMAT KTP / ADDRESS ACCORDING TO PERSONAL IDENTITY ---
+    if any(k in text for k in ["alamat sesuai ktp", "alamat ktp", "address according to personal identity"]) and s.mark("ktp_addr"):
+        s.put("Alamat KTP", r, c, a.ktp_address)
+        return True
+
+    # --- NO KTP / ID NUMBER / TIN (word-boundary \bnik\b agar tidak tabrakan dengan 'pernikahan') ---
+    if (any(k in text for k in ["no ktp", "nomor ktp", "no. ktp", "id number / tin", "id number"]) or re.search(r"\bnik\b", text)) and r < 45 and s.mark("ktp_no"):
+        s.put("No KTP / NIK", r, c, a.ktp_num)
+        return True
+
+    # --- STATUS TEMPAT TINGGAL ---
+    if "status tempat tinggal" in text and s.mark("res_status"):
+        s.put("Status Tempat Tinggal", r, c, a.residence_status)
+        return True
+
+    # --- STATUS PERKAWINAN / MARITAL STATUS (field teks) ---
+    if any(k in text for k in ["status perkawinan", "status pernikahan", "status marital", "marital status"]) and s.mark("marital"):
+        s.put("Status Perkawinan", r, c, a.marital_text)
+        return True
+
+    # --- KEWARGANEGARAAN / NATIONALITY ---
+    if any(k in text for k in ["kewarganegaraan", "nationality", "citizenship"]) and r < 45 and s.mark("nationality"):
+        s.put("Kewarganegaraan", r, c, a.pv("nationality", "Indonesia" if not a.en else "Indonesian"))
+        return True
+
+    # --- KOTA / KABUPATEN ---
+    if any(k in text for k in ["kota / kabupaten", "kota/kabupaten", "kota domisili"]) or (text in ["kota", "city"]):
+        if not any(k in text for k in ["lahir", "perusahaan"]) and r < 45 and s.mark("city"):
+            s.put("Kota", r, c, a.city)
+            return True
+    return False
+
+
+def _rule_education_fields(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """Key-value education fields (last education, institution, major, GPA, year)."""
+    # --- PENDIDIKAN TERAKHIR / UNIVERSITAS / JURUSAN / IPK / TAHUN LULUS (form key-value) ---
+    if any(k in text for k in ["pendidikan terakhir", "last education", "highest education"]) and r < 50 and s.mark("last_edu"):
+        s.put("Pendidikan Terakhir", r, c, a.highest_edu_label)
+        return True
+    if any(k in text for k in ["universitas", "institusi", "perguruan tinggi", "university"]) and r < 50 and s.mark("edu_inst"):
+        inst = a.edu0.get("institution") or a.edu0.get("school") or ""
+        if inst:
+            s.put("Universitas / Institusi", r, c, inst)
+        return True
+    if any(k in text for k in ["jurusan", "program studi", "major", "field of study"]) and r < 50 and s.mark("edu_major"):
+        maj = a.edu0.get("major") or a.edu0.get("field_of_study") or a.main_field or ""
+        if maj:
+            s.put("Jurusan", r, c, maj)
+        return True
+    if any(k in text for k in ["ipk", "gpa", "nilai akhir"]) and r < 50 and s.mark("edu_gpa"):
+        gpa = str(a.edu0.get("gpa") or "").strip()
+        if gpa:
+            s.put("IPK / Nilai Akhir", r, c, gpa)
+        return True
+    if any(k in text for k in ["tahun lulus", "graduation year"]) and r < 50 and s.mark("edu_grad"):
+        grad = str(a.edu0.get("graduation_year") or a.edu0.get("end_year") or "").strip()
+        if grad:
+            s.put("Tahun Lulus", r, c, grad)
+        return True
+    return False
+
+
+def _rule_career_fields(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """Key-value career fields (experience, salary, notice, skills, languages, summary)."""
+    # --- PENGALAMAN KERJA / GAJI / NOTICE PERIOD / SKILLS / BAHASA / RINGKASAN ---
+    if any(k in text for k in ["pengalaman kerja", "years of experience", "lama pengalaman"]) and r < 55 and s.mark("exp_years"):
+        yrs = str(a.p_info.get("years_experience") or a.profile_data.get("years_experience") or (f"{len(a.exps) * 2}+ Tahun" if a.exps else "")).strip()
+        if yrs:
+            s.put("Pengalaman Kerja", r, c, yrs)
+        return True
+    if any(k in text for k in ["gaji yang diharapkan", "ekspektasi gaji", "expected salary"]) and r < 55 and s.mark("exp_salary_kv"):
+        sal_val = a.salary_str or a.pv("expected_salary")
+        if sal_val:
+            s.put("Ekspektasi Gaji", r, c, sal_val)
+        return True
+    if any(k in text for k in ["ketersediaan bergabung", "notice period", "mulai bekerja"]) and r < 55 and s.mark("notice_kv"):
+        notice_val = a.pv("notice_period") or ("Segera / 1 Bulan Notice" if not a.en else "Immediate / 1 Month Notice")
+        s.put("Ketersediaan Bergabung", r, c, notice_val)
+        return True
+    if any(k in text for k in ["keahlian utama", "skills", "kompetensi"]) and r < 60 and s.mark("skills_kv"):
+        sk_str = ", ".join(str(sk) for sk in a.skills[:10]) if isinstance(a.skills, list) else str(a.skills)
+        if sk_str:
+            s.put("Keahlian Utama", r, c, sk_str)
+        return True
+    if any(k in text for k in ["bahasa yang dikuasai", "languages"]) and r < 60 and s.mark("lang_kv"):
+        s.put("Bahasa", r, c, "Bahasa Indonesia (Aktif), English (Profesional)")
+        return True
+    if any(k in text for k in ["ringkasan profil", "tentang saya", "about me", "profile summary"]) and not text.startswith(("i.", "ii.", "iii.", "iv.", "v.")) and r < 60 and s.mark("summary_kv"):
+        summ = (a.profile_data.get("summary") or a.p_info.get("summary") or a.headline or "").strip()
+        if summ:
+            s.put("Ringkasan Profil", r, c, summ)
+        return True
+    return False
+
+
+def _rule_family_self_row(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """The applicant's own row in the parents/siblings family table."""
+    # --- SUSUNAN KELUARGA ORANG TUA (TERMASUK DIRI SENDIRI: ANAK 1 / 1st Child) ---
+    if r in s.family_parent_rows and text in ["anak 1", "1st child"] and s.mark("family_self_row"):
+        # Petakan kolom dari baris header tabel keluarga di atasnya
+        fam_cols = {3: a.full_name, 6: a.gender_code, 7: a.birth_info, 9: a.highest_edu_label, 10: a.target_pos}
+        if a.en:
+            fam_cols = {3: a.full_name, 5: a.gender_code, 7: a.birth_info, 9: a.highest_edu_label, 12: a.target_pos}
+        for fc, fv in fam_cols.items():
+            if fv:
+                ftgt = get_writable_cell(s.ws, r, fc)
+                if _is_placeholder(ftgt.value):
+                    ftgt.value = fv
+        # Jika ada sel terpisah untuk tanggal lahir di H56 (seperti pada ADS_INT), bersihkan jika sudah digabung di G56
+        s.matched.append(f"Data Keluarga (Diri Sendiri) -> {get_writable_cell(s.ws, r, 3).coordinate} = {a.full_name}")
+        return True
+    return False
+
+
+def _rule_office_skills(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """Microsoft Office / language skill rows outside the non-formal course table."""
+    # --- KETERAMPILAN KOMPUTER & BAHASA (Hanya di luar tabel Kursus/Non-Formal!) ---
+    if r not in s.non_formal_rows:
+        if "microsoft word" in text and s.mark(f"msword_{r}"):
+            s.put("Microsoft Word", r, c, "Good" if a.en else "Mampu")
+            for col_b in range(c + 1, s.max_c):
+                b_lab = (s.labels.get((r, col_b)) or "").lower()
+                if "inggris" in b_lab:
+                    s.put("Bahasa Inggris", r, col_b, "Pasif / Menengah")
+                elif "indonesia" in b_lab:
+                    s.put("Bahasa Indonesia", r, col_b, "Aktif")
+            return True
+
+        if "microsoft excel" in text and s.mark(f"msexcel_{r}"):
+            s.put("Microsoft Excel", r, c, "Good (Advanced)" if a.en else "Mampu (Advanced)")
+            for col_b in range(c + 1, s.max_c):
+                b_lab = (s.labels.get((r, col_b)) or "").lower()
+                if "mandarin" in b_lab:
+                    s.put("Bahasa Mandarin", r, col_b, "Tidak")
+                elif "inggris" in b_lab:
+                    s.put("Bahasa Inggris", r, col_b, "Pasif / Menengah")
+            return True
+
+        if ("power point" in text or "powerpoint" in text) and s.mark(f"ppt_{r}"):
+            s.put("PowerPoint", r, c, "Good" if a.en else "Mampu")
+            for col_b in range(c + 1, s.max_c):
+                b_lab = (s.labels.get((r, col_b)) or "").lower()
+                if "mandarin" in b_lab:
+                    s.put("Bahasa Mandarin", r, col_b, "Tidak")
+            return True
+    return False
+
+
+def _rule_gsb_tables(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """GSB-style foreign language and computer program tables."""
+    # --- TABEL BAHASA ASING (3. FOREIGN LANGUAGE - GSB FORM) ---
+    if "3. foreign language" in text and s.mark("gsb_lang"):
+        row_lang = r + 3
+        c_lang = get_writable_cell(s.ws, row_lang, 1)
+        if not str(c_lang.value or "").strip():
+            c_lang.value = "English"
+            _mark_option(s.ws, row_lang - 1, row_lang, "good", side="below", nth=1)
+            _mark_option(s.ws, row_lang - 1, row_lang, "good", side="below", nth=2)
+            s.matched.append(f"Bahasa Asing -> {c_lang.coordinate} = English (Good)")
+        return True
+
+    # --- TABEL PROGRAM KOMPUTER (4. COMPUTER PROGRAM - GSB FORM) ---
+    if "4. computer program" in text and s.mark("gsb_comp"):
+        programs = [("Microsoft Office (Excel, Word, PowerPoint)",
+                     "Pivot Table, VLOOKUP, reporting" if a.en else "Pivot Table, VLOOKUP, pelaporan")]
+        acc_sw = [sk for sk in a.skills if any(k in sk.lower() for k in ["accurate", "zahir", "sap", "myob", "jurnal", "odoo"])]
+        if acc_sw:
+            programs.append((", ".join(acc_sw), "Accounting software" if a.en else "Software akuntansi"))
+        tax_sw = [sk for sk in a.skills if any(k in sk.lower() for k in ["e-faktur", "e-bupot", "djp"])]
+        if tax_sw:
+            programs.append((", ".join(tax_sw), "Tax reporting applications" if a.en else "Aplikasi pelaporan pajak"))
+        for k, (prog, desc) in enumerate(programs[:3]):
+            row_cp = r + 3 + k
+            c_cp = get_writable_cell(s.ws, row_cp, 1)
+            if str(c_cp.value or "").strip():
+                break
+            c_cp.value = prog
+            _mark_option(s.ws, r + 2, row_cp, "good", side="below", nth=1)
+            get_writable_cell(s.ws, row_cp, 10).value = desc
+            s.matched.append(f"Program Komputer {k + 1} -> {c_cp.coordinate} = {prog} (Good)")
+        return True
+    return False
+
+
+def _rule_education_table(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """Rows of the formal education table (S1, S2, D3, SMA)."""
+    # --- TABEL PENDIDIKAN FORMAL ---
+    if any(k in text for k in ["universitas (si)", "universitas (s1)", "sarjana (s1)", "strata 1", "university (bachelor"]) and s.mark("edu_s1"):
+        if a.edu_map["s1"]:
+            _write_edu_row(s, a, r, a.edu_map["s1"], "s1", "bachelor" in text)
+        return True
+    if any(k in text for k in ["university (master", "magister (s2)", "pascasarjana (s2)", "universitas (s2)", "universitas (sii)"]) and s.mark("edu_s2"):
+        if a.edu_map["s2"]:
+            _write_edu_row(s, a, r, a.edu_map["s2"], "s2", "master" in text)
+        return True
+    if (text in ["academy", "akademi", "diploma", "akademi (d3)", "diploma (d3)"] or "(di/dii/diii)" in text or "universitas (d3)" in text) and s.mark("edu_d3"):
+        if a.edu_map["d3"]:
+            _write_edu_row(s, a, r, a.edu_map["d3"], "d3", a.en)
+        return True
+    if text in ["sma/smk", "sma", "smk", "high / vocational school", "high school"] and r not in s.family_parent_rows and s.mark("edu_sma"):
+        if a.edu_map["sma"]:
+            _write_edu_row(s, a, r, a.edu_map["sma"], "sma", "high" in text)
+        return True
+    return False
+
+
+def _rule_experience_en(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """English employment history blocks ('Company Name (N)')."""
+    # --- RIWAYAT PEKERJAAN: ENGLISH (Company Name (N)) ---
+    m_comp = re.search(r"company name\s*\((\d+)\)", text)
+    if m_comp and s.mark(f"exp_{r}"):
+        exp_idx = int(m_comp.group(1)) - 1
+        ex = a.get_exp(exp_idx)
+        if not ex:
+            return True
+        n = exp_idx + 1
+        s.put(f"Pengalaman {n} (Perusahaan)", r, c, ex["company"])
+        for (lr, lc), lab in s.labels.items():
+            if lr == r and lc != c and "number of employees" in lab.lower():
+                s.put(f"Pengalaman {n} (Jumlah Karyawan)", lr, lc, ex["company_size"])
+        for row in range(r + 1, min(r + 18, s.max_r + 1)):
+            lab = (s.labels.get((row, c)) or "").lower()
+            if not lab:
+                continue
+            if "company name" in lab:
+                break
+            if lab == "address":
+                s.put(f"Pengalaman {n} (Alamat)", row, c, ex["address"])
+            elif lab == "phone":
+                s.put(f"Pengalaman {n} (Telepon)", row, c, ex["phone"])
+            elif "duration" in lab:
+                s.put(f"Pengalaman {n} (Periode)", row, c, ex["period"])
+            elif "initial position" in lab or "last position" in lab:
+                first = "initial" in lab
+                s.put(f"Pengalaman {n} (Jabatan {'Awal' if first else 'Akhir'})", row, c,
+                      ex["title_first"] if first else ex["title_last"])
+                for (lr, lc), sub_lab in s.labels.items():
+                    if lr == row and "subordinates" in sub_lab.lower():
+                        s.put(f"Pengalaman {n} (Jumlah Bawahan)", lr, lc, ex["subordinates"])
+            elif "salary" in lab:
+                s.put(f"Pengalaman {n} (Gaji)", row, c, ex["salary"])
+            elif "direct superior" in lab:
+                for (lr, lc), sup_lab in s.labels.items():
+                    if lr != row:
+                        continue
+                    if sup_lab.lower() == "position":
+                        s.put(f"Pengalaman {n} (Jabatan Atasan)", lr, lc, ex["sup_title"])
+                    elif sup_lab.lower() == "name":
+                        s.put(f"Pengalaman {n} (Nama Atasan)", lr, lc, ex["sup_name"])
+            elif "job description" in lab:
+                s.put(f"Pengalaman {n} (Deskripsi Tugas)", row, c, ex["summary"])
+                if ex["details"] and row + 1 <= s.max_r:
+                    blk = get_writable_cell(s.ws, row + 1, c)
+                    if not str(blk.value or "").strip() and not s.labels.get((row + 1, c)):
+                        blk.value = ex["details"]
+                        s.matched.append(f"Pengalaman {n} (Detail Tugas) -> {blk.coordinate}")
+            elif "reason" in lab:
+                s.put(f"Pengalaman {n} (Alasan Keluar)", row, c, ex["reason"])
+        return True
+    return False
+
+
+def _rule_experience_id(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """Indonesian employment history blocks ('Nama Perusahaan')."""
+    # --- RIWAYAT PEKERJAAN: BAHASA INDONESIA (Nama Perusahaan) ---
+    if "nama perusahaan" in text and s.mark(f"exp_{r}"):
+        exp_idx = s.id_exp_counter
+        s.id_exp_counter += 1
+        ex = a.get_exp(exp_idx)
+        if not ex:
+            return True
+        n = exp_idx + 1
+        s.put(f"Pengalaman {n} (Perusahaan)", r, c, ex["company"])
+        for row in range(r + 1, min(r + 12, s.max_r + 1)):
+            lab = (s.labels.get((row, c)) or "").lower()
+            if not lab:
+                continue
+            if "nama perusahaan" in lab:
+                break
+            if "jenis usaha" in lab:
+                s.put(f"Pengalaman {n} (Jenis Usaha)", row, c, ex["industry"])
+            elif "jabatan awal" in lab:
+                s.put(f"Pengalaman {n} (Jabatan Awal)", row, c, ex["title_first"])
+                for col_y in range(c + 1, s.max_c + 1):
+                    if (s.labels.get((row, col_y)) or "").strip().lower() == "tahun":
+                        s.put(f"Pengalaman {n} (Tahun Jabatan Awal)", row, col_y, ex["start_year"])
+            elif "jabatan terakhir" in lab:
+                s.put(f"Pengalaman {n} (Jabatan Akhir)", row, c, ex["title_last"])
+                for col_y in range(c + 1, s.max_c + 1):
+                    if (s.labels.get((row, col_y)) or "").strip().lower() == "tahun":
+                        s.put(f"Pengalaman {n} (Tahun Jabatan Akhir)", row, col_y, ex["end_year"])
+            elif "gaji" in lab:
+                s.put(f"Pengalaman {n} (Gaji Terakhir)", row, c, ex["salary"])
+            elif "masuk" in lab:
+                s.put(f"Pengalaman {n} (Tgl Masuk)", row, c, ex["start_full"])
+            elif "berakhir" in lab and "alasan" not in lab:
+                s.put(f"Pengalaman {n} (Tgl Berakhir)", row, c, ex["end_full"])
+            elif "nama atasan" in lab:
+                sup_val = ex["sup_title"] if (ex["sup_name"] in ("", "-") and ex["sup_title"]) else \
+                    " - ".join(x for x in [ex["sup_name"], ex["sup_title"]] if x and x != "-")
+                s.put(f"Pengalaman {n} (Atasan)", row, c, sup_val or "-")
+            elif "handphone atasan" in lab or "telepon atasan" in lab:
+                s.put(f"Pengalaman {n} (Kontak Atasan)", row, c, ex["sup_phone"] or "-")
+            elif "alasan" in lab:
+                s.put(f"Pengalaman {n} (Alasan Keluar)", row, c, ex["reason"])
+        return True
+    return False
+
+
+# (fragment in the lowercased label, answer key in _Applicant.ans, result label)
+_QA_RULES = [
+    ("what is your hobby", "hobby", "Hobi"),
+    ("how do you spend your free time", "free_time", "Waktu Luang"),
+    ("why did you decide to apply for a job", "why_apply", "Alasan Melamar"),
+    ("have you ever worked at", "worked_before", "Pernah Bekerja Sebelumnya"),
+    ("are you related to any of our employees", "related", "Kerabat di Perusahaan"),
+    ("have you ever taken a psychological test", "psych", "Riwayat Psikotes"),
+    ("have you ever suffered from an illness", "illness", "Riwayat Kesehatan"),
+    ("anyone in your family who often get health problems", "fam_health", "Kesehatan Keluarga"),
+    ("expected salary:", "exp_salary", "Ekspektasi Gaji"),
+    ("other facilities you expect", "facilities", "Fasilitas Diharapkan"),
+    ("when are you willing to join", "join", "Kesiapan Bergabung"),
+]
+
+
+def _rule_questionnaire(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """English/Indonesian one-line recruiter questions."""
+    # --- KUESIONER & PERTANYAAN REKRUTER (INDONESIA & ENGLISH) ---
+    hit = next((q for q in _QA_RULES if q[0] in text), None)
+    if hit and s.mark(hit[1]):
+        s.put(hit[2], r, c, a.ans[hit[1]])
+        return True
+    return False
+
+
+def _rule_id_essays(s: _Sheet, a: _Applicant, r: int, c: int, text: str, cell: Cell) -> bool:
+    """Indonesian essay questions answered on the row below."""
+    if "darimana anda mendengar lowongan" in text and s.mark("source_id"):
+        target_ans = get_writable_cell(s.ws, r + 1, c)
+        target_ans.value = "Mendapatkan informasi lowongan dari portal resmi JobStreet dan LinkedIn."
+        s.matched.append(f"Sumber Lowongan -> {target_ans.coordinate} = JobStreet & LinkedIn")
+        return True
+
+    if ("berapa besaran gaji yang diharapkan" in text or "gaji yang diharapkan?" in text) and s.mark("sal_essay_id"):
+        if a.salary_str:
+            target_ans = get_writable_cell(s.ws, r + 1, c)
+            target_ans.value = f"{a.salary_str} (Terbuka untuk negosiasi sesuai tanggung jawab & standar perusahaan)."
+            s.matched.append(f"Expected Salary (Essay) -> {target_ans.coordinate} = {a.salary_str}")
+        return True
+
+    if "apakah anda memiliki kenalan di perusahaan ini" in text and s.mark("rel_essay_id"):
+        target_ans = get_writable_cell(s.ws, r + 1, c)
+        target_ans.value = "Tidak ada."
+        s.matched.append(f"Kenalan di Perusahaan -> {target_ans.coordinate} = Tidak ada")
+        return True
+
+    if ("3 alasan kenapa kami harus menerima anda" in text or "kenapa kami harus menerima anda" in text) and s.mark("3reasons_id"):
+        edu_txt = f"S1 {a.main_field}" if a.main_field else "pendidikan"
+        points = [
+            f"1. Memiliki latar belakang {edu_txt} yang sesuai dengan kebutuhan posisi.",
+            f"2. Berpengalaman di {len(a.exps)} perusahaan" + (f", terakhir sebagai {a.exps[0].get('title')}." if a.exps and a.exps[0].get('title') else "."),
+            "3. Teliti, berintegritas tinggi, dan konsisten menyelesaikan pekerjaan tepat waktu.",
+        ]
+        for k, pt in enumerate(points, 1):
+            get_writable_cell(s.ws, r + k, c).value = pt
+        s.matched.append(f"Alasan Menerima Anda (Poin 1-3) -> Baris {r + 1} s/d {r + 3}")
+        return True
+
+    if "kapan anda siap bergabung" in text and s.mark("join_essay_id"):
+        target_ans = get_writable_cell(s.ws, r + 1, c)
+        target_ans.value = "Siap bergabung dalam 1 bulan (30 hari) atau sesuai kesepakatan notice period."
+        s.matched.append(f"Kesiapan Bergabung -> {target_ans.coordinate} = 1 Bulan / Negosiasi")
+        return True
+    return False
+
+
+_FIELD_RULES = (
+    _rule_signature,
+    _rule_personal,
+    _rule_contact,
+    _rule_address_and_status,
+    _rule_education_fields,
+    _rule_career_fields,
+    _rule_family_self_row,
+    _rule_office_skills,
+    _rule_gsb_tables,
+    _rule_education_table,
+    _rule_experience_en,
+    _rule_experience_id,
+    _rule_questionnaire,
+    _rule_id_essays,
+)
+
+
+# ----------------------------------------------------------------------
+# Kotak Pilihan (Checkbox) — Tanda "X" di Kotak Sebelah Opsi
+# ----------------------------------------------------------------------
+def _rows_with(s: _Sheet, pred) -> List[int]:
+    return sorted({lr for (lr, lc), lab in s.labels.items() if pred(_norm_label(lab))})
+
+
+def _tick(s: _Sheet, desc: str, row: int, options: List[str], side: str = "left") -> bool:
+    res = _mark_option(s.ws, row, row, options, side=side)
+    if res:
+        s.matched.append(f"{desc} -> {res} = X")
+        return True
+    return False
+
+
+def _tick_choice_boxes(s: _Sheet, a: _Applicant) -> None:
+    """Gender/marital option boxes (only when no text field took them), information source, placement, environment."""
+    if "gender" not in s.filled_keys:
+        want = ["female", "perempuan", "wanita"] if a.is_female else ["male", "laki-laki", "laki - laki", "pria"]
+        for row in _rows_with(s, lambda t: t in ("female", "perempuan", "wanita")):
+            if row < 40 and _tick(s, "Jenis Kelamin", row, want):
+                break
+
+    if "marital" not in s.filled_keys:
+        opts = {"single": ["single", "lajang", "belum menikah"], "married": ["married", "menikah", "kawin"],
+                "divorced": ["divorced", "cerai"]}[a.marital_key]
+        for row in _rows_with(s, lambda t: t in ("married", "menikah", "kawin")):
+            if row < 40 and _tick(s, "Status Perkawinan", row, opts):
+                break
+
+    for row in _rows_with(s, lambda t: "information source" in t or "sumber informasi" in t):
+        _tick(s, "Sumber Informasi", row, ["internet"])
+
+    for row in _rows_with(s, lambda t: "placed outside the city" in t or "ditempatkan di luar kota" in t):
+        _tick(s, "Bersedia di Luar Kota", row, ["yes", "ya", "bersedia"])
+
+    for row in _rows_with(s, lambda t: "preferred work environment" in t or "lingkungan kerja" in t):
+        _tick(s, "Lingkungan Kerja", row, ["office", "kantor"])
+
+
+_INTEREST_CATEGORIES = [
+    (["finance", "accounting", "akuntan", "tax", "pajak", "keuangan"], ["finance"]),
+    (["it ", "software", "developer", "engineer", "programmer", "data"], ["it"]),
+    (["marketing", "sales", "pemasaran"], ["marketing"]),
+    (["hr", "human resource", "recruit", "general affair"], ["hrd"]),
+    (["warehouse", "gudang", "logistic"], ["warehouse"]),
+    (["ppic", "planning"], ["ppic"]),
+    (["maintenance", "mekanik", "teknisi"], ["maintenance"]),
+    (["production", "produksi", "manufactur"], ["manufacturing"]),
+]
+
+
+def _mark_work_interest(s: _Sheet, a: _Applicant) -> None:
+    """Minat kerja (Interest in Work): beri nomor urut "1" pada bidang yang paling sesuai."""
+    interest_rows = _rows_with(s, lambda t: "give your choices in order" in t or "pilihan sesuai urutan" in t)
+    if not interest_rows:
+        return
+    target_txt = " ".join([a.target_pos, a.headline] + list(a.kw)).lower()
+    choice = next((opt for keys, opt in _INTEREST_CATEGORIES if any(k in target_txt for k in keys)), None)
+    if not choice:
+        return
+    start = interest_rows[0]
+    for row in range(start + 1, min(start + 6, s.max_r + 1)):
+        res = _mark_option(s.ws, row, row, choice, side="right", mark_text="1", prefix_match=True)
+        if res:
+            s.matched.append(f"Minat Bidang Kerja -> {res} = 1")
+            break
 
 
 # ======================================================================
