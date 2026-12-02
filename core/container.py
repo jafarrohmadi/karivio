@@ -3,6 +3,7 @@ core/container.py
 Composition root: builds use cases from concrete adapters. Controllers receive them with
 FastAPI's Depends(...); tests build the same use cases with in-memory fakes instead.
 """
+from application.usecases.admin.console import ConfirmPayment, GetAdminOverview, RejectPayment, SetUserTier
 from application.usecases.auth.account import DeleteAccount, GetReferralSummary, RevokeSessions
 from application.usecases.auth.login import Login
 from application.usecases.auth.password_reset import RequestPasswordReset, ResetPassword
@@ -29,8 +30,10 @@ from application.usecases.tracker.qa_bank import (
     ListQuestions,
     UpdateQuestion,
 )
+from core.authz import normalize_tier
 from core.auth import calculate_unique_code, generate_invoice_no, generate_session_token
 from core.database import db
+from infrastructure.adapters.admin import SqlAdminPayments, SqlAdminUsers
 from infrastructure.adapters.auth import (
     CandidateProfileInitializer,
     InMemoryLoginThrottle,
@@ -196,3 +199,20 @@ def draft_answer_usecase() -> DraftAnswer:
 
 def sync_hr_message_usecase() -> SyncHrMessage:
     return SyncHrMessage(_applications(), _qa(), _profiles(), HrMessageServices(), _activity())
+
+
+# ---- admin ------------------------------------------------------------------------------------
+def admin_overview_usecase() -> GetAdminOverview:
+    return GetAdminOverview(SqlAdminPayments(db.payments), SqlAdminUsers(db.users), normalize_tier)
+
+
+def confirm_payment_usecase() -> ConfirmPayment:
+    return ConfirmPayment(SqlAdminPayments(db.payments), SqlActivityLog(db.activity))
+
+
+def reject_payment_usecase() -> RejectPayment:
+    return RejectPayment(SqlAdminPayments(db.payments), SqlActivityLog(db.activity))
+
+
+def set_user_tier_usecase() -> SetUserTier:
+    return SetUserTier(SqlAdminUsers(db.users), SqlActivityLog(db.activity), normalize_tier)

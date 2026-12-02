@@ -32,7 +32,7 @@ def rec(suite: str, tc_id: str, name: str, ok: bool, detail: str = ""):
     print(f"[{status}] {tc_id:10s} | {name}" + (f" — {detail}" if detail else ""))
 
 
-def http_req(method: str, path: str, body=None, token: str = None, extra_headers: dict = None, raw_bytes: bytes = None):
+def http_req(method: str, path: str, body=None, token: str = None, extra_headers: dict = None, raw_bytes: bytes = None, timeout: int = 15):
     headers = dict(extra_headers or {})
     if raw_bytes is not None:
         data = raw_bytes
@@ -45,7 +45,7 @@ def http_req(method: str, path: str, body=None, token: str = None, extra_headers
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read()
             resp_headers = {k.lower(): v for k, v in r.headers.items()}
             try:
@@ -61,6 +61,9 @@ def http_req(method: str, path: str, body=None, token: str = None, extra_headers
         except Exception:
             parsed = raw
         return e.code, parsed, resp_headers
+    except (TimeoutError, urllib.error.URLError, OSError) as exc:
+        # network trouble (e.g. a slow external AI call) must fail one test, not abort the whole run
+        return 0, {"detail": f"network error: {exc}"}, {}
 
 
 def main():
@@ -238,7 +241,7 @@ def main():
     # =========================================================================
     # SUITE F, G, H, I: AI INTERVIEW, CV/MATCH, EXTENSION ZIP, ANTI-SSRF, EXCEL
     # =========================================================================
-    st_iv, d_iv, _ = http_req("POST", "/api/interview/generate", {"job_title": "Finance Analyst", "company": "PT Test"}, token=tok_a)
+    st_iv, d_iv, _ = http_req("POST", "/api/interview/generate", {"job_title": "Finance Analyst", "company": "PT Test"}, token=tok_a, timeout=90)
     rec("F", "TC-INT-03", "AI Interview STAR Generate (>=8 questions)", st_iv == 200 and len(d_iv.get("questions", [])) >= 8, f"count={len(d_iv.get('questions', []))}")
 
     st_ms, d_ms, _ = http_req("POST", "/api/jobs/match-score", {"title": "Finance Analyst", "description": "General Ledger, Excel, PPh 21"}, token=tok_a)

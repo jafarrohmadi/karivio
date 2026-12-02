@@ -3,8 +3,10 @@ repositories/payments.py
 Payments and manual QRIS orders.
 SQL lives here; routers and services call these methods instead of writing queries.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
+
+from domain.billing import REFERRAL_BONUS_QUOTA, SUBSCRIPTION_DAYS, referral_commission, tier_for_plan
 
 
 class PaymentRepository:
@@ -61,16 +63,9 @@ class PaymentRepository:
                 WHERE invoice_no = %s
             """, (now, notes, invoice_no))
 
-            # Upgrade user tier: VIP / PRO / STANDAR (+30 hari masa aktif langganan)
-            from datetime import timedelta as _td
-            expires_at = (datetime.now() + _td(days=30)).isoformat()
-            plan_low = (plan_name or "").lower()
-            if any(k in plan_low for k in ("terima beres", "vip", "full service")):
-                tier = "VIP"
-            elif any(k in plan_low for k in ("lengkap", "platinum", "pro", "autopilot")):
-                tier = "PRO"
-            else:
-                tier = "STANDAR"
+            # Grant the tier for this plan for SUBSCRIPTION_DAYS (rules live in domain/billing.py)
+            expires_at = (datetime.now() + timedelta(days=SUBSCRIPTION_DAYS)).isoformat()
+            tier = tier_for_plan(plan_name)
             cur.execute(
                 "UPDATE users SET tier = %s, status = 'ACTIVE', subscription_expires_at = %s WHERE id = %s",
                 (tier, expires_at, user_id),
@@ -84,8 +79,8 @@ class PaymentRepository:
                 cur.execute("SELECT id, status FROM referral_rewards WHERE referred_user_id = %s", (user_id,))
                 rr = cur.fetchone()
                 if rr and str(rr.get("status", "")).upper() != "PAID_REWARDED":
-                    commission = int(round(paid_amount * 0.20))
-                    bonus_q = 10
+                    commission = referral_commission(paid_amount)
+                    bonus_q = REFERRAL_BONUS_QUOTA
                     cur.execute("""
                         UPDATE referral_rewards
                         SET invoice_no = %s, commission_amount = %s, bonus_quota = %s,

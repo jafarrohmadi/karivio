@@ -1,32 +1,28 @@
 #!/usr/bin/env python3
 """
 routers/admin.py
-Hidden Admin Console and operator payment/user management APIs.
+Hidden admin console and operator APIs: a thin controller over application/usecases/admin.
+Revenue figures and tier rules live in domain/admin.py and domain/billing.py.
 """
-
-import hmac
-from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
-from core.authz import normalize_tier
+from application.usecases.admin.console import ConfirmPayment, GetAdminOverview, RejectPayment, SetUserTier
 from core.config import settings
-from core.database import db
-from core.deps import get_current_user
+from core.container import (
+    admin_overview_usecase,
+    confirm_payment_usecase,
+    reject_payment_usecase,
+    set_user_tier_usecase,
+)
+from domain.exceptions import DomainError
+from routers.dependencies import require_admin
+from routers.error_mapping import http_error
 from schemas.admin import PaymentNotesRequest, UserTierRequest
 
 router = APIRouter(tags=["admin"])
-
-
-def _require_admin(request: Request):
-    admin_key = request.headers.get("X-Admin-Key", "").strip()
-    user = get_current_user(request)
-    key_ok = bool(settings.admin_api_key and admin_key and hmac.compare_digest(admin_key, settings.admin_api_key))
-    is_admin = key_ok or (user and normalize_tier(user.get("tier")) == "ADMIN")
-    if not is_admin:
-        raise HTTPException(status_code=403, detail="Akses ditolak: Autentikasi Admin diperlukan.")
 
 
 @router.get(settings.admin_console_path, response_class=HTMLResponse, include_in_schema=False)
@@ -34,66 +30,53 @@ def admin_console_page():
     from core.admin_page import get_admin_html
     return HTMLResponse(content=get_admin_html())
 
+
 @router.get("/api/admin/overview")
-def api_admin_overview(request: Request):
-    _require_admin(request)
-    today_prefix = datetime.now().strftime("%Y-%m-%d")
-    payments = db.payments.list_payments_for_admin(limit=100)
-    users = db.users.list_users_for_admin(limit=200)
+def api_admin_overview(request: Request, usecase: GetAdminOverview = Depends(admin_overview_usecase)):
+    require_admin(request)
+    result = usecase.execute()
+    return {"status": "success", "kpis": result.kpis, "payments": result.payments, "users": result.users}
 
-    confirmed = [p for p in payments if str(p.get("status", "")).upper() == "CONFIRMED"]
-    pending = [p for p in payments if str(p.get("status", "")).upper() == "PENDING"]
-    today_confirmed = [p for p in confirmed if str(p.get("confirmed_at") or p.get("created_at") or "").startswith(today_prefix)]
-    paid_users = [u for u in users if normalize_tier(u.get("tier")) in ("STANDAR", "PRO", "VIP")]
-
-    return {
-        "status": "success",
-        "kpis": {
-            "total_revenue": sum(int(p.get("total_amount") or 0) for p in confirmed),
-            "confirmed_count": len(confirmed),
-            "today_revenue": sum(int(p.get("total_amount") or 0) for p in today_confirmed),
-            "today_confirmed_count": len(today_confirmed),
-            "pending_count": len(pending),
-            "pending_revenue": sum(int(p.get("total_amount") or 0) for p in pending),
-            "total_users": len(users),
-            "paid_users": len(paid_users),
-        },
-        "payments": payments,
-        "users": users,
-    }
 
 @router.post("/api/admin/payments/{invoice_no}/confirm")
-def api_admin_confirm_payment(invoice_no: str, request: Request, payload: Optional[PaymentNotesRequest] = None):
-    _require_admin(request)
-
-    notes = payload.notes if payload and payload.notes is not None else "Dikonfirmasi manual oleh Admin via WhatsApp"
-    success = db.payments.confirm_payment(invoice_no, notes=notes)
-    if not success:
-        raise HTTPException(status_code=404, detail="Nomor invoice tidak ditemukan.")
-
-    order = db.payments.get_payment(invoice_no)
-    db.activity.log_activity(source="admin", event_type="PAYMENT_CONFIRMED", message=f"Invoice {invoice_no} ({order.get('plan_name')}) berhasil dikonfirmasi.")
+def api_admin_confirm_payment(
+    invoice_no: str, request: Request, payload: Optional[PaymentNotesRequest] = None,
+    usecase: ConfirmPayment = Depends(confirm_payment_usecase),
+):
+    require_admin(request)
+    try:
+        order = usecase.execute(invoice_no, payload.notes if payload else None)
+    except DomainError as exc:
+        raise http_error(exc)
     return {"status": "success", "message": f"Invoice {invoice_no} berhasil dikonfirmasi! Paket akun user telah diaktifkan.", "order": order}
 
+
 @router.post("/api/admin/payments/{invoice_no}/reject")
-def api_admin_reject_payment(invoice_no: str, request: Request, payload: Optional[PaymentNotesRequest] = None):
-    _require_admin(request)
-    notes = payload.notes if payload and payload.notes is not None else "Ditolak oleh Admin"
-    now = datetime.now().isoformat()
-    if not db.payments.reject_payment(invoice_no, notes, now):
-        raise HTTPException(status_code=404, detail="Nomor invoice tidak ditemukan.")
-    db.activity.log_activity(source="admin", event_type="PAYMENT_REJECTED", message=f"Invoice {invoice_no} ditolak oleh Admin.")
+def api_admin_reject_payment(
+    invoice_no: str, request: Request, payload: Optional[PaymentNotesRequest] = None,
+    usecase: RejectPayment = Depends(reject_payment_usecase),
+):
+    require_admin(request)
+    try:
+        usecase.execute(invoice_no, payload.notes if payload else None)
+    except DomainError as exc:
+        raise http_error(exc)
     return {"status": "success", "message": f"Invoice {invoice_no} berhasil ditolak."}
 
+
 @router.post("/api/admin/users/{user_id}/tier")
-def api_admin_update_user_tier(user_id: str, payload: UserTierRequest, request: Request):
-    _require_admin(request)
-    new_tier = normalize_tier(payload.tier)
-    if new_tier not in ("UNPAID", "STANDAR", "PRO", "VIP"):
-        raise HTTPException(status_code=400, detail="Tier tidak valid.")
-    from datetime import timedelta as _td
-    expires_at = (datetime.now() + _td(days=30)).isoformat() if new_tier != "UNPAID" else None
-    if not db.users.set_user_tier(user_id, new_tier, expires_at):
-        raise HTTPException(status_code=404, detail="Pengguna tidak ditemukan.")
-    db.activity.log_activity(source="admin", event_type="TIER_UPDATED", message=f"Admin mengubah tier user {user_id} menjadi {new_tier}.")
-    return {"status": "success", "message": f"Tier user berhasil diubah menjadi {new_tier}.", "tier": new_tier, "subscription_expires_at": expires_at}
+def api_admin_update_user_tier(
+    user_id: str, payload: UserTierRequest, request: Request,
+    usecase: SetUserTier = Depends(set_user_tier_usecase),
+):
+    require_admin(request)
+    try:
+        change = usecase.execute(user_id, payload.tier)
+    except DomainError as exc:
+        raise http_error(exc)
+    return {
+        "status": "success",
+        "message": f"Tier user berhasil diubah menjadi {change.tier}.",
+        "tier": change.tier,
+        "subscription_expires_at": change.expires_at,
+    }

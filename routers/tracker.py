@@ -5,12 +5,11 @@ Tracker controller: Q&A bank, application CRM, AI question drafter, HR-message s
 admin-only seed endpoint. Rules live in domain/tracker.py, flows in application/usecases/tracker/.
 """
 import csv
-import hmac
 import os
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse
 
 from application.usecases.tracker.ai import DraftAnswer, SyncHrMessage, SyncHrMessageCommand
@@ -34,7 +33,6 @@ from application.usecases.tracker.qa_bank import (
     UpdateQuestion,
 )
 from core.authz import get_tier_policy, normalize_tier, require_user
-from core.config import settings
 from core.container import (
     answer_pending_question_usecase,
     check_job_applied_usecase,
@@ -56,6 +54,7 @@ from core.container import (
 from core.deps import OUTPUT_DIR, get_active_vault_key, get_config_data, get_current_user
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
 from domain.exceptions import DomainError
+from routers.dependencies import require_admin
 from routers.error_mapping import http_error
 from schemas.tracker import (
     AnswerRequest,
@@ -306,12 +305,7 @@ def api_sync_hr_message(payload: SyncHrMessageRequest, request: Request, usecase
 @router.post("/api/seed")
 def api_seed_database(request: Request, reset: bool = True):
     # OWASP A01: the destructive seed is admin-only
-    admin_key = request.headers.get("X-Admin-Key", "").strip()
-    user = get_current_user(request)
-    key_ok = bool(settings.admin_api_key and admin_key and hmac.compare_digest(admin_key, settings.admin_api_key))
-    is_admin = key_ok or (user and normalize_tier(user.get("tier")) == "ADMIN")
-    if not is_admin:
-        raise HTTPException(status_code=403, detail="Akses ditolak: Hanya Admin yang dapat menjalankan seed database.")
+    require_admin(request, "Akses ditolak: Hanya Admin yang dapat menjalankan seed database.")
     from core.seed_db import seed_all
     return seed_all(reset=reset)
 

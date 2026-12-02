@@ -3250,7 +3250,8 @@
       if (tabId === 'tab-mobile-apply' && !mobileDiscoverLoaded) loadMobileDiscoverJobs();
       if (tabId === 'tab-interview') {
         populateInterviewJobPicker();
-        if (!interviewPrepInitialized) runInterviewPrep(true);
+        // Only auto-generate when the plan includes it; free/trial users get the upgrade message from the button.
+        if (!interviewPrepInitialized && USER_CAN_INTERVIEW_AI) runInterviewPrep(true);
       }
       // Highlight mobile bottom nav
       const mMap = {
@@ -7610,6 +7611,7 @@ ${candPhone} | ${candEmail}`;
     }
 
     const USER_CURRENT_TIER = '{{ user_tier_code }}';
+    const USER_CAN_INTERVIEW_AI = {{ 'true' if user_can_interview_ai else 'false' }};
     const TIER_RANK_MAP = { UNPAID: 0, TRIAL: 0, STANDAR: 1, PRO: 2, VIP: 3, ADMIN: 4 };
     const TIER_BASE_PRICE = { UNPAID: 0, TRIAL: 0, STANDAR: 49000, PRO: 99000, VIP: 149000, ADMIN: 149000 };
 

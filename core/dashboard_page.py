@@ -45,6 +45,7 @@ def get_dashboard_html(user: Optional[Dict[str, Any]] = None) -> str:
         user_initials=user_initials,
         user_tier_badge=tier_badge,
         user_tier_code=str(policy.get("tier", "UNPAID")),
+        user_can_interview_ai=bool(policy.get("can_interview_ai")),
         user_email=user_email,
         user_headline=user_headline,
         user_daily_quota=daily_quota,

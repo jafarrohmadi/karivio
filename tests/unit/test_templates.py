@@ -84,3 +84,12 @@ def test_cv_template_escapes_candidate_text():
     html = render_ats_cv_html({"personal_info": {"full_name": "A <b>B</b>"}}, {"headline": "x & y"}, "resume_com")
     assert "A &lt;b&gt;B&lt;/b&gt;" in html
     assert "x &amp; y" in html
+
+
+def test_dashboard_only_auto_generates_interview_prep_for_plans_that_include_it():
+    from core.dashboard_page import get_dashboard_html
+    free = get_dashboard_html(user={**USER, "tier": "UNPAID"})
+    paid = get_dashboard_html(user={**USER, "tier": "PRO"})
+    assert "const USER_CAN_INTERVIEW_AI = false;" in free
+    assert "const USER_CAN_INTERVIEW_AI = true;" in paid
+    assert "!interviewPrepInitialized && USER_CAN_INTERVIEW_AI" in free

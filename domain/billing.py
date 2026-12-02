@@ -91,3 +91,23 @@ def quote_plan(plan_name: str, current_tier: str) -> PlanQuote:
     credit_amount = cur_price if is_upgrade else 0
     amount = max(MIN_UPGRADE_AMOUNT, original_amount - credit_amount) if is_upgrade else original_amount
     return PlanQuote(plan_name, current_tier, target_tier, cur_label, tgt_label, is_upgrade, original_amount, credit_amount, amount)
+
+
+# ---- rules applied when a payment is confirmed ------------------------------------------------
+SUBSCRIPTION_DAYS = 30
+REFERRAL_COMMISSION_RATE = 0.20
+REFERRAL_BONUS_QUOTA = 10
+
+
+def tier_for_plan(plan_name: str) -> str:
+    """Tier granted when an invoice for `plan_name` is confirmed."""
+    low = (plan_name or "").lower()
+    if any(k in low for k in ("terima beres", "vip", "full service")):
+        return "VIP"
+    if any(k in low for k in ("lengkap", "platinum", "pro", "autopilot")):
+        return "PRO"
+    return "STANDAR"
+
+
+def referral_commission(paid_amount: int) -> int:
+    return int(round(int(paid_amount or 0) * REFERRAL_COMMISSION_RATE))
