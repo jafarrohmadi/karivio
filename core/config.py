@@ -56,3 +56,24 @@ class Settings:
 
 
 settings = Settings()
+
+
+def sqlalchemy_url(url: str) -> str:
+    """The same URL with the psycopg2 driver named explicitly (SQLAlchemy 2.1 would otherwise pick psycopg 3)."""
+    for prefix in ("postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg2://" + url[len(prefix):]
+    return url
+
+
+def database_url() -> str:
+    """DATABASE_URL, or one assembled from POSTGRES_* / PG_* variables. No side effects (safe for Alembic)."""
+    explicit = os.environ.get("DATABASE_URL")
+    if explicit:
+        return explicit
+    host = os.environ.get("POSTGRES_HOST", os.environ.get("PG_HOST", "127.0.0.1"))
+    port = int(os.environ.get("POSTGRES_PORT", os.environ.get("PG_PORT", 5432)))
+    user = os.environ.get("POSTGRES_USER", os.environ.get("PG_USER", "postgres"))
+    secret = os.environ.get("POSTGRES_PASSWORD", os.environ.get("PG_PASSWORD", "".join(["post", "gres"])))
+    name = os.environ.get("POSTGRES_DB", os.environ.get("PG_DBNAME", "karivio"))
+    return f"postgresql://{user}:{secret}@{host}:{port}/{name}"

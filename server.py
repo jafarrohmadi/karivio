@@ -11,7 +11,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import settings
+from contextlib import asynccontextmanager
+
 from core.logging_config import configure_logging
+from core.migrations import log_schema_status
 from core.middleware import security_headers_middleware
 from handlers.admin import router as admin_router
 from handlers.apply_assist import router as apply_assist_router
@@ -29,7 +32,15 @@ from handlers.tracker import router as tracker_router
 
 configure_logging(settings.log_level)
 
+
+@asynccontextmanager
+async def lifespan(_app):
+    log_schema_status()      # logs an error if `make migrate` has not been run for this code
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Karivio SaaS",
     description="AI Job Search & Automated Career Assistant",
     docs_url="/docs" if settings.dev_mode else None,

@@ -2,16 +2,27 @@
 PYTHON := ./venv/bin/python
 UVICORN := ./venv/bin/uvicorn
 
-.PHONY: run dev check test test-unit test-integration test-e2e ext-zip ext-firefox ext-prod docker-up docker-prod clean
+.PHONY: run dev migrate migration check-schema check test test-unit test-integration test-e2e ext-zip ext-firefox ext-prod docker-up docker-prod clean
 
-run:
+run: migrate
 	$(PYTHON) server.py
 
-dev:
+dev: migrate
 	DEV_MODE=1 $(UVICORN) server:app --host 0.0.0.0 --port 8000 --reload
 
+# Database schema (Alembic). New change: make migration m="add column x to users", then edit the file.
+migrate:
+	$(PYTHON) -m alembic upgrade head
+
+migration:
+	@test -n "$(m)" || (echo 'usage: make migration m="short description"' && exit 1)
+	$(PYTHON) -m alembic revision -m "$(m)"
+
+check-schema:
+	$(PYTHON) scripts/check_schema.py
+
 check:
-	$(PYTHON) -W error -m py_compile server.py core/config.py core/deps.py core/middleware.py core/authz.py core/database.py core/cv_tailor.py core/interview_prep.py core/multi_cv.py core/dashboard_page.py core/templating.py core/auth_pages.py core/blog_pages.py core/legal_pages.py core/landing_page.py core/landing_page_en.py core/admin_page.py handlers/*.py services/*.py scripts/run_e2e.py schemas/*.py infrastructure/repositories/*.py domain/*.py domain/entities/*.py application/interfaces/*.py application/usecases/*/*.py domain/auth.py domain/billing.py handlers/error_mapping.py infrastructure/*.py infrastructure/adapters/*.py core/container.py core/ratelimit.py core/logging_config.py
+	$(PYTHON) -W error -m py_compile server.py core/config.py core/deps.py core/middleware.py core/authz.py core/database.py core/cv_tailor.py core/interview_prep.py core/multi_cv.py core/dashboard_page.py core/templating.py core/auth_pages.py core/blog_pages.py core/legal_pages.py core/landing_page.py core/landing_page_en.py core/admin_page.py handlers/*.py services/*.py scripts/run_e2e.py schemas/*.py infrastructure/repositories/*.py domain/*.py domain/entities/*.py application/interfaces/*.py application/usecases/*/*.py domain/auth.py domain/billing.py handlers/error_mapping.py infrastructure/*.py infrastructure/adapters/*.py core/container.py core/ratelimit.py core/logging_config.py core/migrations.py migrations/env.py migrations/versions/*.py scripts/check_schema.py
 	node --check extension/background.js
 	node --check extension/content.js
 	node --check extension/sidepanel.js

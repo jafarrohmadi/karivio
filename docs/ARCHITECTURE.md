@@ -57,7 +57,7 @@ autoapply/
 ├── docker-compose.yml             # Orkestrasi lokal PostgreSQL 16 + Web App
 ├── docker-compose.prod.yml        # Konfigurasi produksi (resource limits & log rotation)
 ├── docker-entrypoint.sh           # Bootstrap script (tunggu DB siap, cek skema, jalankan uvicorn)
-├── init-db.sql                    # Skrip inisialisasi DDL PostgreSQL & data awal
+├── alembic.ini, migrations/      # Migrasi Alembic: satu-satunya sumber skema database (make migrate)
 ├── core/
 │   ├── database.py                # Infrastruktur PostgreSQL: pool, get_conn, skema, wiring repository (db.users, db.applications, ...)
 │   ├── templating.py              # Environment Jinja2 (StrictUndefined, autoescape mati: escape eksplisit dengan |e / |tojson)
@@ -190,11 +190,11 @@ flowchart LR
 
     subgraph C1["Container: karivio-postgres (postgres:16-alpine)"]
         PG["PostgreSQL Server 16\nPort 5432"]
-        INIT["/docker-entrypoint-initdb.d/init-db.sql"]
     end
 
     subgraph C2["Container: karivio-app (karivio-app:latest)"]
-        ENTRY["docker-entrypoint.sh\n(Wait DB & Health Check)"]
+        ENTRY["docker-entrypoint.sh
+(Wait DB, alembic upgrade head)"]
         UVICORN["FastAPI Uvicorn\n0.0.0.0:8000"]
     end
 
@@ -207,7 +207,7 @@ flowchart LR
 ```
 
 1. **`Dockerfile`**: Image berbasis `python:3.11-slim`, menyertakan `libpq-dev` dan `curl`, direktori volume `/app/uploads` & `/app/generated_forms`, serta healthcheck berkala ke `/api/bot/status`.
-2. **`docker-entrypoint.sh`**: Memastikan koneksi PostgreSQL telah siap menerima koneksi (`max_retries = 30`), melakukan bootstrap skema jika belum ada, lalu menjalankan `uvicorn server:app`.
+2. **`docker-entrypoint.sh`**: Memastikan koneksi PostgreSQL telah siap menerima koneksi (`max_retries = 30`), menjalankan `alembic upgrade head` (gagal = kontainer berhenti), lalu menjalankan `uvicorn server:app`.
 3. **`docker-compose.yml`**: Orkestrasi standar untuk pengembangan lokal dengan deklarasi healthcheck `pg_isready` dan dependency `condition: service_healthy`.
 4. **`docker-compose.prod.yml`**: Konfigurasi produksi dengan resource limits (1.5 CPU / 1GB RAM), restart policy `always`, dan rotasi logging JSON (`max-size: 20m`, `max-file: 5`).
-5. **`init-db.sql`**: Skrip DDL mandiri yang mendefinisikan 10 tabel, indeks relasional, serta *seed data* default akun demo.
+5. **`migrations/`**: Migrasi Alembic (SQL eksplisit). `0001` adalah skema baseline, `0002` pembersihan data satu kali. `init-db.sql` dihapus karena bentuk tabelnya berbeda dari skema aplikasi dan membuat akun demo PRO.

@@ -41,7 +41,7 @@ FastAPI + PostgreSQL Backend    -> Single Source of State, Multi-Tenant Auth, Ge
 ├── scripts/                  # Extension packaging scripts (e.g. Firefox build)
 ├── tests/                    # Automated API, security, and workflow test suite
 ├── docs/                     # Architecture, Design System, and Decision Log (ADRs)
-├── init-db.sql               # PostgreSQL schema & initial seed script
+├── migrations/               # Alembic migrations: the only source of the database schema (make migrate)
 ├── docker-compose.yml        # Local Docker stack (PostgreSQL 16 + Karivio FastAPI app)
 ├── docker-compose.prod.yml   # Production Docker stack with resource limits & log rotation
 └── Makefile                  # Common dev, check, test, extension build, and Docker commands

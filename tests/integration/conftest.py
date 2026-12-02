@@ -17,6 +17,8 @@ def db():
             pytest.skip("database not reachable")
     except Exception as exc:  # connection or import problem
         pytest.skip(f"database not available: {exc}")
+    from core import migrations
+    migrations.upgrade()        # the schema is owned by Alembic; same as `make migrate`
     return database
 
 

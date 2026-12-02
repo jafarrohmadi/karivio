@@ -1,0 +1,893 @@
+{
+ "activity_logs": {
+  "columns": {
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "NO",
+    null
+   ],
+   "event_type": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "id": [
+    "integer",
+    null,
+    "NO",
+    "nextval('activity_logs_id_seq'::regclass)"
+   ],
+   "message": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "metadata_json": [
+    "text",
+    null,
+    "YES",
+    "'{}'::text"
+   ],
+   "source": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "user_id": [
+    "text",
+    null,
+    "YES",
+    "'usr_demo'::text"
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(id)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_activity_created ON public.activity_logs USING btree (created_at)",
+   "CREATE INDEX idx_activity_user ON public.activity_logs USING btree (user_id)",
+   "CREATE UNIQUE INDEX activity_logs_pkey ON public.activity_logs USING btree (id)"
+  ]
+ },
+ "app_settings": {
+  "columns": {
+   "key": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ],
+   "updated_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "value": [
+    "text",
+    null,
+    "NO",
+    null
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(key)"
+  ],
+  "indexes": [
+   "CREATE UNIQUE INDEX app_settings_pkey ON public.app_settings USING btree (key)"
+  ]
+ },
+ "applied_jobs": {
+  "columns": {
+   "applied_at": [
+    "timestamp without time zone",
+    null,
+    "NO",
+    null
+   ],
+   "company": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "interview_date": [
+    "text",
+    null,
+    "YES",
+    "''::text"
+   ],
+   "job_id": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ],
+   "location": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "notes": [
+    "text",
+    null,
+    "YES",
+    "''::text"
+   ],
+   "platform": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "recruiter_contact": [
+    "text",
+    null,
+    "YES",
+    "''::text"
+   ],
+   "recruiter_name": [
+    "text",
+    null,
+    "YES",
+    "''::text"
+   ],
+   "salary_range": [
+    "text",
+    null,
+    "YES",
+    "''::text"
+   ],
+   "status": [
+    "text",
+    null,
+    "YES",
+    "'APPLIED'::text"
+   ],
+   "title": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "updated_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "url": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "user_id": [
+    "text",
+    null,
+    "YES",
+    "'usr_demo'::text"
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(job_id)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_applied_at ON public.applied_jobs USING btree (applied_at)",
+   "CREATE INDEX idx_applied_platform ON public.applied_jobs USING btree (platform)",
+   "CREATE INDEX idx_applied_status ON public.applied_jobs USING btree (status)",
+   "CREATE INDEX idx_applied_user ON public.applied_jobs USING btree (user_id)",
+   "CREATE UNIQUE INDEX applied_jobs_pkey ON public.applied_jobs USING btree (job_id)"
+  ]
+ },
+ "candidate_profile": {
+  "columns": {
+   "about": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "city": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "country": [
+    "text",
+    null,
+    "YES",
+    "'Indonesia'::text"
+   ],
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "education_json": [
+    "text",
+    null,
+    "YES",
+    "'[]'::text"
+   ],
+   "email": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "expected_salary": [
+    "text",
+    null,
+    "YES",
+    "'8000000'::text"
+   ],
+   "experiences_json": [
+    "text",
+    null,
+    "YES",
+    "'[]'::text"
+   ],
+   "first_name": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "full_name": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "headline": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "id": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ],
+   "last_name": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "personal_info_json": [
+    "text",
+    null,
+    "YES",
+    "'{}'::text"
+   ],
+   "phone": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "skills_json": [
+    "text",
+    null,
+    "YES",
+    "'[]'::text"
+   ],
+   "target_keywords_json": [
+    "text",
+    null,
+    "YES",
+    "'[]'::text"
+   ],
+   "updated_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(id)"
+  ],
+  "indexes": [
+   "CREATE UNIQUE INDEX candidate_profile_pkey ON public.candidate_profile USING btree (id)"
+  ]
+ },
+ "generated_forms": {
+  "columns": {
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "NO",
+    null
+   ],
+   "file_path": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "id": [
+    "integer",
+    null,
+    "NO",
+    "nextval('generated_forms_id_seq'::regclass)"
+   ],
+   "matched_count": [
+    "integer",
+    null,
+    "YES",
+    "0"
+   ],
+   "matched_details_json": [
+    "text",
+    null,
+    "YES",
+    "'[]'::text"
+   ],
+   "original_filename": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "output_filename": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "user_id": [
+    "text",
+    null,
+    "YES",
+    "'usr_demo'::text"
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(id)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_forms_user ON public.generated_forms USING btree (user_id)",
+   "CREATE UNIQUE INDEX generated_forms_pkey ON public.generated_forms USING btree (id)"
+  ]
+ },
+ "password_resets": {
+  "columns": {
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "NO",
+    null
+   ],
+   "expires_at": [
+    "timestamp without time zone",
+    null,
+    "NO",
+    null
+   ],
+   "token": [
+    "character varying",
+    128,
+    "NO",
+    null
+   ],
+   "used": [
+    "integer",
+    null,
+    "YES",
+    "0"
+   ],
+   "user_id": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(token)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_pw_reset_user ON public.password_resets USING btree (user_id)",
+   "CREATE UNIQUE INDEX password_resets_pkey ON public.password_resets USING btree (token)"
+  ]
+ },
+ "payments": {
+  "columns": {
+   "amount": [
+    "integer",
+    null,
+    "NO",
+    null
+   ],
+   "confirmed_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "NO",
+    null
+   ],
+   "invoice_no": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ],
+   "notes": [
+    "text",
+    null,
+    "YES",
+    "''::text"
+   ],
+   "payment_method": [
+    "text",
+    null,
+    "YES",
+    "'QRIS_MANUAL'::text"
+   ],
+   "plan_name": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "status": [
+    "text",
+    null,
+    "YES",
+    "'PENDING'::text"
+   ],
+   "total_amount": [
+    "integer",
+    null,
+    "NO",
+    null
+   ],
+   "unique_code": [
+    "integer",
+    null,
+    "YES",
+    "0"
+   ],
+   "user_email": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "user_id": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ],
+   "user_name": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "wa_link": [
+    "text",
+    null,
+    "YES",
+    "''::text"
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(invoice_no)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_payments_status ON public.payments USING btree (status)",
+   "CREATE INDEX idx_payments_user ON public.payments USING btree (user_id)",
+   "CREATE UNIQUE INDEX payments_pkey ON public.payments USING btree (invoice_no)"
+  ]
+ },
+ "pending_questions": {
+  "columns": {
+   "answered_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "company": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "NO",
+    null
+   ],
+   "id": [
+    "integer",
+    null,
+    "NO",
+    "nextval('pending_questions_id_seq'::regclass)"
+   ],
+   "job_id": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "job_title": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "options": [
+    "text",
+    null,
+    "YES",
+    "'[]'::text"
+   ],
+   "platform": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "question_text": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "question_type": [
+    "text",
+    null,
+    "YES",
+    "'text'::text"
+   ],
+   "status": [
+    "text",
+    null,
+    "YES",
+    "'PENDING'::text"
+   ],
+   "user_answer": [
+    "text",
+    null,
+    "YES",
+    "''::text"
+   ],
+   "user_id": [
+    "text",
+    null,
+    "YES",
+    "'usr_demo'::text"
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(id)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_pending_status ON public.pending_questions USING btree (status)",
+   "CREATE INDEX idx_pending_user ON public.pending_questions USING btree (user_id)",
+   "CREATE UNIQUE INDEX pending_questions_pkey ON public.pending_questions USING btree (id)"
+  ]
+ },
+ "qa_bank": {
+  "columns": {
+   "answer": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "category": [
+    "text",
+    null,
+    "YES",
+    "'Umum'::text"
+   ],
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "id": [
+    "integer",
+    null,
+    "NO",
+    "nextval('qa_bank_id_seq'::regclass)"
+   ],
+   "match_type": [
+    "text",
+    null,
+    "YES",
+    "'contains'::text"
+   ],
+   "question": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "times_used": [
+    "integer",
+    null,
+    "YES",
+    "0"
+   ],
+   "updated_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "user_id": [
+    "text",
+    null,
+    "YES",
+    "'usr_demo'::text"
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(id)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_qa_category ON public.qa_bank USING btree (category)",
+   "CREATE INDEX idx_qa_user ON public.qa_bank USING btree (user_id)",
+   "CREATE UNIQUE INDEX qa_bank_pkey ON public.qa_bank USING btree (id)"
+  ]
+ },
+ "referral_rewards": {
+  "columns": {
+   "bonus_quota": [
+    "integer",
+    null,
+    "YES",
+    "0"
+   ],
+   "commission_amount": [
+    "integer",
+    null,
+    "YES",
+    "0"
+   ],
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "id": [
+    "integer",
+    null,
+    "NO",
+    "nextval('referral_rewards_id_seq'::regclass)"
+   ],
+   "invoice_no": [
+    "character varying",
+    100,
+    "YES",
+    null
+   ],
+   "referred_name": [
+    "text",
+    null,
+    "YES",
+    null
+   ],
+   "referred_user_id": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ],
+   "referrer_user_id": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ],
+   "rewarded_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "status": [
+    "character varying",
+    32,
+    "YES",
+    "'REGISTERED'::character varying"
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(id)",
+   "UNIQUE(referred_user_id)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_ref_referrer ON public.referral_rewards USING btree (referrer_user_id)",
+   "CREATE UNIQUE INDEX referral_rewards_pkey ON public.referral_rewards USING btree (id)",
+   "CREATE UNIQUE INDEX referral_rewards_referred_user_id_key ON public.referral_rewards USING btree (referred_user_id)"
+  ]
+ },
+ "trial_claims": {
+  "columns": {
+   "claim_key": [
+    "character varying",
+    160,
+    "NO",
+    null
+   ],
+   "claim_type": [
+    "character varying",
+    32,
+    "NO",
+    null
+   ],
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    "CURRENT_TIMESTAMP"
+   ],
+   "user_id": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(claim_key)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_trial_claims_user ON public.trial_claims USING btree (user_id)",
+   "CREATE UNIQUE INDEX trial_claims_pkey ON public.trial_claims USING btree (claim_key)"
+  ]
+ },
+ "user_sessions": {
+  "columns": {
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "NO",
+    null
+   ],
+   "expires_at": [
+    "timestamp without time zone",
+    null,
+    "NO",
+    null
+   ],
+   "token": [
+    "character varying",
+    255,
+    "NO",
+    null
+   ],
+   "user_id": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(token)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_sessions_user ON public.user_sessions USING btree (user_id)",
+   "CREATE UNIQUE INDEX user_sessions_pkey ON public.user_sessions USING btree (token)"
+  ]
+ },
+ "users": {
+  "columns": {
+   "created_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "email": [
+    "character varying",
+    255,
+    "NO",
+    null
+   ],
+   "full_name": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "id": [
+    "character varying",
+    100,
+    "NO",
+    null
+   ],
+   "last_login": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "password_hash": [
+    "text",
+    null,
+    "NO",
+    null
+   ],
+   "referral_bonus_quota": [
+    "integer",
+    null,
+    "YES",
+    "0"
+   ],
+   "referral_code": [
+    "character varying",
+    32,
+    "YES",
+    null
+   ],
+   "referred_by": [
+    "character varying",
+    100,
+    "YES",
+    null
+   ],
+   "status": [
+    "text",
+    null,
+    "YES",
+    "'ACTIVE'::text"
+   ],
+   "subscription_expires_at": [
+    "timestamp without time zone",
+    null,
+    "YES",
+    null
+   ],
+   "tier": [
+    "text",
+    null,
+    "YES",
+    "'PRO'::text"
+   ],
+   "whatsapp": [
+    "text",
+    null,
+    "YES",
+    "''::text"
+   ]
+  },
+  "constraints": [
+   "PRIMARY KEY(id)",
+   "UNIQUE(email)"
+  ],
+  "indexes": [
+   "CREATE INDEX idx_users_email ON public.users USING btree (email)",
+   "CREATE UNIQUE INDEX idx_users_referral_code ON public.users USING btree (referral_code) WHERE (referral_code IS NOT NULL)",
+   "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)",
+   "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"
+  ]
+ }
+}

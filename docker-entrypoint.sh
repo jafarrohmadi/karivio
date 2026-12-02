@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Karivio AI SaaS - Container Entrypoint Script
-# Waits for PostgreSQL, ensures schemas/directories exist, and starts Uvicorn.
+# Waits for PostgreSQL, applies database migrations, and starts Uvicorn.
 # ==============================================================================
 
 set -e
@@ -56,26 +56,11 @@ print(" ERROR: Could not connect to PostgreSQL after 30 attempts. Exiting.")
 sys.exit(1)
 EOF
 
-# Initialize database schema if needed
-echo "Verifying database schema..."
-python3 - << 'EOF'
-from core.database import db
-try:
-    with db.get_cursor() as cur:
-        cur.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public';")
-        tables = [r["table_name"] for r in cur.fetchall()]
-        print(f" Detected {len(tables)} active tables in PostgreSQL.")
-        if "users" not in tables or "applied_jobs" not in tables:
-            print(" Running database initialization from init-db.sql...")
-            import os
-            sql_path = os.path.join(os.getcwd(), "init-db.sql")
-            if os.path.exists(sql_path):
-                with open(sql_path, "r", encoding="utf-8") as f:
-                    cur.execute(f.read())
-            print(" Schema initialized successfully.")
-except Exception as e:
-    print(f" Note during schema check: {e}")
-EOF
+# Bring the schema to the version this code expects (Alembic). With `set -e` a failed migration
+# stops the container instead of serving traffic against the wrong schema. Several containers
+# may run this at once: migrations/env.py serialises them with a PostgreSQL advisory lock.
+echo "Applying database migrations..."
+python3 -m alembic upgrade head
 
 echo "Starting Uvicorn ASGI server..."
 exec uvicorn server:app --host 0.0.0.0 --port "${PORT:-8000}"

@@ -77,16 +77,4 @@ def test_phone_numbers_are_never_stored_in_the_clear_in_trial_claims(db, make_us
     assert keys and all(phone[-8:] not in k and len(k) == 67 for k in keys)
 
 
-def test_legacy_plaintext_claims_are_migrated_to_hashes_by_the_schema_bootstrap(db, make_user):
-    phone = "08120" + str(int(datetime.now().timestamp()))[-7:]
-    uid = make_user(tier="UNPAID", whatsapp=phone)
-    normalized = db.users._normalize_wa(phone)
-    with db.get_conn() as conn:
-        conn.execute("INSERT INTO trial_claims (claim_key, claim_type, user_id, created_at) VALUES (%s, 'whatsapp', %s, NOW())",
-                     (f"wa:{normalized}", uid))
-    db.init_schema()
-    db.init_schema()                       # idempotent: a second run must not hash the hash again
-    with db.get_conn() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT claim_key FROM trial_claims WHERE user_id = %s", (uid,))
-        assert [r["claim_key"] for r in cur.fetchall()] == [phone_claim_key(normalized, db.claim_salt)]
+# The legacy plaintext-claim migration is covered in test_migrations.py (revision 0002).

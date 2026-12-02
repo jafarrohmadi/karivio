@@ -96,3 +96,27 @@ Semua fitur sudah dimigrasi. Catatan pembagian peran folder lama:
 - `application/usecases/auth/session_issuer.py` (`SessionIssuer`): satu-satunya tempat yang membuat token sesi 30 hari; dipakai `Login` dan `Register`.
 - `application/usecases/auth/onboarding.py` (`OnboardNewAccount`): profil kosong, jawaban Q&A awal, kode referral, dan kredit pengundang untuk akun baru.
 - `application/usecases/forms/pdf_publisher.py` (`PublishPdf`): render HTML ke PDF di folder output dan catat pemiliknya (dasar cek anti-IDOR unduhan).
+
+## Migrasi database (Alembic)
+
+Skema hanya diubah lewat migrasi di `migrations/versions/`. Aplikasi tidak lagi membuat atau mengubah tabel saat start;
+saat start ia hanya mencatat ERROR di log bila database tertinggal versi.
+
+| Perintah | Fungsi |
+| :--- | :--- |
+| `make migrate` | `alembic upgrade head` (juga dijalankan otomatis oleh `make run`, `make dev`, `docker-entrypoint.sh`, dan CI) |
+| `make migration m="tambah kolom x"` | Membuat berkas revisi baru; isi `upgrade()` dan `downgrade()` dengan SQL eksplisit (tanpa autogenerate) |
+| `make check-schema` | Hanya membaca: membandingkan database dengan `tests/golden/schema_snapshot.json` dan melaporkan revisinya |
+
+Aturan:
+- Satu perubahan skema = satu revisi baru. Jangan mengedit revisi yang sudah berjalan di produksi.
+- Setelah mengubah skema, perbarui snapshot (`tests/integration/test_migrations.py` akan gagal sampai snapshot cocok).
+- Beberapa kontainer boleh menjalankan migrasi bersamaan: `migrations/env.py` mengambil advisory lock PostgreSQL.
+
+Langkah pertama di produksi (database yang dibuat kode lama):
+1. Backup database.
+2. `make check-schema` terhadap produksi. Revisi akan tertulis "none"; yang penting bagian *schema drift*.
+   Baseline `0001` hanya menambah yang belum ada dan tidak memperbaiki kolom yang bentuknya berbeda, jadi selesaikan
+   drift yang berarti sebelum lanjut.
+3. `make migrate`. Pada database lama, `0001` tidak mengubah apa pun dan `0002` menjalankan pembersihan data satu kali
+   (sama dengan yang dulu dijalankan setiap start).

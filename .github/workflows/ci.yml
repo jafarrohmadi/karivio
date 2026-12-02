@@ -63,6 +63,15 @@ jobs:
       - name: Syntax check (Python warnings as errors, extension JS)
         run: make check PYTHON=python
 
+      - name: Database migrations
+
+        run: |
+
+          make migrate PYTHON=python
+
+          make check-schema PYTHON=python
+
+
       - name: Unit tests
         run: make test-unit PYTHON=python
 

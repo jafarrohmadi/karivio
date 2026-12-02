@@ -281,7 +281,6 @@ PENDING_QUESTIONS_DATA = [
 
 def seed_all(reset: bool = True):
     log.info("Initializing Database Schema...")
-    db.init_schema()
     now = datetime.now()
 
     with db.get_conn() as conn:

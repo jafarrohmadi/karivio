@@ -44,6 +44,9 @@ def configure_logging(level: str = "INFO") -> None:
     """Idempotent: calling it again only updates the level."""
     root = logging.getLogger()
     root.setLevel(getattr(logging, str(level).upper(), logging.INFO))
+    # The application only reads the schema version; Alembic's per-call INFO lines are noise here.
+    # `make migrate` configures its own logging from alembic.ini and still shows them.
+    logging.getLogger("alembic").setLevel(logging.WARNING)
     if any(getattr(h, "_karivio", False) for h in root.handlers):
         return
     handler = logging.StreamHandler(sys.stderr)
