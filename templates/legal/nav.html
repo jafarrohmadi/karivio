@@ -1,0 +1,50 @@
+  <!-- FLOATING CAPSULE ISLAND NAVBAR -->
+  <div class="nav-island-container">
+    <header class="nav">
+      <div class="nav-in">
+        <a href="{{ home_url }}" class="brand">
+          <div class="brand-mark" style="background:transparent;padding:0;overflow:hidden;"><svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;" aria-hidden="true"><defs><linearGradient id="kvLogoGrad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#6D5FFF"/><stop offset="100%" stop-color="#4A3CE8"/></linearGradient></defs><rect width="36" height="36" rx="10" fill="url(#kvLogoGrad)"/><path d="M11.5 10.5V25.5" stroke="#FFFFFF" stroke-width="3.1" stroke-linecap="round"/><path d="M12.5 18.5L23.5 10.5" stroke="#FFFFFF" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.2 10.5H23.8V15.8" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.2 16.5L24 25.5" stroke="#DDD6FE" stroke-width="3.1" stroke-linecap="round"/></svg></div>
+          <span>Karivio</span>
+        </a>
+        <nav class="nav-links" aria-label="{{ ('Main Menu' if is_en else 'Menu Utama') }}">
+          <a href="{{ how_url }}" class="nav-link">{{ how_label }}</a>
+          <a href="{{ features_url }}" class="nav-link">{{ features_label }}</a>
+          <a href="{{ pricing_url }}" class="nav-link">{{ pricing_label }}</a>
+          <a href="{{ faq_url }}" class="nav-link">{{ faq_label }}</a>
+        </nav>
+        <div class="nav-actions">
+          <div class="lang-switch">
+            <a href="{{ id_url }}" class="lang-btn {{ ('active' if (not is_en) else '') }}">ID</a>
+            <span class="lang-sep">/</span>
+            <a href="{{ en_url }}" class="lang-btn {{ ('active' if is_en else '') }}">EN</a>
+          </div>
+          <a href="/login" class="btn ghost">{{ signin_label }}</a>
+          <a href="/register" class="btn primary">{{ signup_label }}</a>
+          <button id="mobileMenuBtn" class="mobile-toggle" aria-label="Toggle Menu" onclick="toggleLandingMenu()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+      <!-- Mobile Navigation Dropdown -->
+      <div id="mobileNavDropdown" class="mobile-nav-dropdown">
+        <div style="padding: 14px 20px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px;">
+            <span style="font-size:0.75rem; font-weight:700; color:var(--muted); text-transform:uppercase;">{{ lang_title }}</span>
+            <div class="lang-switch">
+              <a href="{{ id_url }}" class="lang-btn {{ ('active' if (not is_en) else '') }}">ID</a>
+              <span class="lang-sep">/</span>
+              <a href="{{ en_url }}" class="lang-btn {{ ('active' if is_en else '') }}">EN</a>
+            </div>
+          </div>
+          <a href="{{ how_url }}" class="nav-link" onclick="toggleLandingMenu(false)">{{ how_label }}</a>
+          <a href="{{ features_url }}" class="nav-link" onclick="toggleLandingMenu(false)">{{ features_label }}</a>
+          <a href="{{ pricing_url }}" class="nav-link" onclick="toggleLandingMenu(false)">{{ pricing_label }}</a>
+          <a href="{{ faq_url }}" class="nav-link" onclick="toggleLandingMenu(false)">{{ faq_label }}</a>
+          <div style="display:flex; gap:8px; padding-top:8px; border-top:1px solid var(--line); margin-top:4px;">
+            <a href="/login" class="btn ghost" style="flex:1; text-align:center;">{{ signin_label }}</a>
+            <a href="/register" class="btn primary" style="flex:1; text-align:center;">{{ signup_label }}</a>
+          </div>
+        </div>
+      </div>
+    </header>
+  </div>

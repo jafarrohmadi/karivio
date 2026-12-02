@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="{{ ('en' if is_en else 'id') }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ title_txt }}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='10' fill='%235B4DFB'/><path d='M11.5 10.5V25.5' stroke='white' stroke-width='3.2' stroke-linecap='round'/><path d='M12.5 18.5L23.5 10.5' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/><path d='M18.2 10.5H23.8V15.8' stroke='white' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/><path d='M16.2 16.5L24 25.5' stroke='%23DDD6FE' stroke-width='3.2' stroke-linecap='round'/></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #F9FAFC;
+      color: #111827;
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.012em;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .auth-card {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #ECEEF5;
+      box-shadow: 0 24px 64px -20px rgba(91, 77, 251, 0.16), 0 4px 16px -4px rgba(17, 24, 39, 0.04);
+    }
+    .auth-input {
+      background-color: #FAFBFD;
+      border: 1px solid #E5E7EB;
+    }
+    .auth-input:focus {
+      background-color: #FFFFFF;
+      border-color: #5B4DFB;
+      box-shadow: 0 0 0 4px rgba(91, 77, 251, 0.12);
+    }
+  </style>
+</head>
+<body class="min-h-screen relative overflow-x-hidden flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
+
+  <!-- Static Scenic Horizon Backdrop (Zero Motion, 120fps) -->
+  <div class="fixed inset-0 pointer-events-none select-none overflow-hidden z-0" aria-hidden="true">
+    <div style="position:absolute;width:620px;height:620px;top:-220px;left:-140px;border-radius:9999px;background:radial-gradient(circle, rgba(91,77,251,0.16) 0%, rgba(167,139,250,0.06) 48%, rgba(255,255,255,0) 72%);"></div>
+    <div style="position:absolute;width:580px;height:580px;top:-160px;right:-140px;border-radius:9999px;background:radial-gradient(circle, rgba(124,58,237,0.13) 0%, rgba(91,77,251,0.05) 48%, rgba(255,255,255,0) 72%);"></div>
+    <svg class="absolute inset-0 w-full h-full" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="authDawnL" cx="50%" cy="32%" r="48%">
+          <stop offset="0%" stop-color="#5B4DFB" stop-opacity="0.14"/>
+          <stop offset="60%" stop-color="#A78BFA" stop-opacity="0.05"/>
+          <stop offset="100%" stop-color="#F9FAFC" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="authRidge1L" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#5B4DFB" stop-opacity="0.09"/>
+          <stop offset="100%" stop-color="#EEF2FF" stop-opacity="0.01"/>
+        </linearGradient>
+        <linearGradient id="authRidge2L" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.11"/>
+          <stop offset="100%" stop-color="#F3F2FF" stop-opacity="0.02"/>
+        </linearGradient>
+        <linearGradient id="authRidge3L" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#5B4DFB" stop-opacity="0.13"/>
+          <stop offset="80%" stop-color="#F9FAFC" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1"/>
+        </linearGradient>
+      </defs>
+      <circle cx="720" cy="260" r="320" fill="url(#authDawnL)"/>
+      <g transform="translate(110, 120)" opacity="0.72">
+        <path d="M20 34 C34 16 68 14 88 26 C106 14 140 20 150 36 C166 38 170 50 156 54 L20 54 C6 52 8 36 20 34 Z" fill="#FFFFFF"/>
+      </g>
+      <g transform="translate(1120, 160)" opacity="0.75">
+        <path d="M16 28 C28 14 56 12 72 22 C88 12 114 16 124 30 C136 32 140 42 128 46 L16 46 C4 44 6 30 16 28 Z" fill="#EEF2FF"/>
+      </g>
+      <g stroke="#5B4DFB" stroke-width="1.4" stroke-linecap="round" fill="none" opacity="0.32">
+        <path d="M290 150 Q296 143 302 149 Q308 143 314 150"/>
+        <path d="M1110 132 Q1115 126 1120 131 Q1125 126 1130 132"/>
+      </g>
+      <path d="M-80 730 Q220 590 520 665 T1520 620 L1520 920 L-80 920 Z" fill="url(#authRidge1L)"/>
+      <path d="M-80 780 Q320 650 680 725 T1520 690 L1520 920 L-80 920 Z" fill="url(#authRidge2L)"/>
+      <path d="M-80 835 Q380 730 780 785 T1520 765 L1520 920 L-80 920 Z" fill="url(#authRidge3L)"/>
+    </svg>
+  </div>
+
+  <!-- Top Navigation Pill -->
+  <div class="fixed top-5 left-5 z-20">
+    <a href="{{ home_href }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/90 hover:bg-white border border-[#ECEEF5] text-xs font-bold text-[#4B5563] hover:text-[#5B4DFB] shadow-2xs transition">
+      <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+      <span>{{ back_txt }}</span>
+    </a>
+  </div>
+
+  <div class="relative z-10 sm:mx-auto sm:w-full sm:max-w-[430px]">
+    <div class="text-center mb-6">
+      <a href="{{ home_href }}" class="inline-flex items-center gap-2.5 mb-5 group">
+        <div class="w-10 h-10 rounded-xl overflow-hidden shadow-md shadow-[#5B4DFB]/25 group-hover:scale-105 transition shrink-0"><svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;" aria-hidden="true"><defs><linearGradient id="kvLogoGrad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#6D5FFF"/><stop offset="100%" stop-color="#4A3CE8"/></linearGradient></defs><rect width="36" height="36" rx="10" fill="url(#kvLogoGrad)"/><path d="M11.5 10.5V25.5" stroke="#FFFFFF" stroke-width="3.1" stroke-linecap="round"/><path d="M12.5 18.5L23.5 10.5" stroke="#FFFFFF" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.2 10.5H23.8V15.8" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.2 16.5L24 25.5" stroke="#DDD6FE" stroke-width="3.1" stroke-linecap="round"/></svg></div>
+        <div class="text-left">
+          <span class="block text-xl font-extrabold tracking-tight text-[#111827] leading-none">Karivio</span>
+          <span class="block text-[10px] font-semibold text-[#6B7280] mt-0.5">We Apply. You Interview.</span>
+        </div>
+      </a>
+      <h2 class="text-2xl font-extrabold tracking-tight text-[#111827]">{{ h2_txt }}</h2>
+      <p class="mt-1.5 text-xs text-[#6B7280]">{{ sub_txt }}</p>
+    </div>
+
+    <div class="auth-card rounded-3xl p-7 sm:p-8">
+      <div id="login-error-box" class="hidden mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-medium flex items-center gap-2">
+        <svg class="w-4 h-4 text-red-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01"/></svg>
+        <span id="login-error-text"></span>
+      </div>
+      {{ err_html }}
+
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-[#374151] mb-1.5">{{ lbl_email }}</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA3AF]">
+              <i data-lucide="mail" class="w-4 h-4"></i>
+            </span>
+            <input type="email" id="login-email" required placeholder="{{ ph_email }}"
+              class="auth-input w-full pl-10 pr-3.5 py-2.5 rounded-xl text-xs text-[#111827] placeholder-[#9CA3AF] focus:outline-none transition">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-bold text-[#374151]">{{ lbl_pass }}</label>
+            <a href="/forgot-password" class="text-[11px] text-[#5B4DFB] font-semibold hover:underline">{{ forgot_txt }}</a>
+          </div>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA3AF]">
+              <i data-lucide="lock" class="w-4 h-4"></i>
+            </span>
+            <input type="password" id="login-password" required autocomplete="off" placeholder="••••••••"
+              class="auth-input w-full pl-10 pr-10 py-2.5 rounded-xl text-xs text-[#111827] placeholder-[#9CA3AF] focus:outline-none transition">
+            <button type="button" onclick="togglePass('login-password', this)" class="absolute inset-y-0 right-0 pr-3 flex items-center text-[#9CA3AF] hover:text-[#4B5563] cursor-pointer" title="Toggle visibility">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-submit-login"
+          class="w-full py-3 px-4 bg-[#5B4DFB] hover:bg-[#4A3CE8] text-white text-xs font-bold rounded-xl shadow-md shadow-[#5B4DFB]/25 transition flex items-center justify-center gap-2 mt-2 cursor-pointer">
+          <span id="btn-text">{{ cta_txt }}</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-[#F1F3F9] text-center space-y-3">
+        <p class="text-xs text-[#6B7280]">
+          {{ no_acc_txt }}
+          <a href="{{ reg_href }}" class="font-bold text-[#5B4DFB] hover:underline ml-1">{{ reg_cta_txt }}</a>
+        </p>
+        <button type="button" onclick="fillDemoCredentials()" class="w-full py-2 px-3 rounded-xl bg-[#F3F2FF] hover:bg-[#E8E6FF] border border-[#DDD6FE] text-[11px] text-[#5B4DFB] font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> {{ demo_cta_txt }}
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-5 flex items-center justify-center gap-4 text-[11px] font-medium text-[#6B7280]">
+      <span class="inline-flex items-center gap-1"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#5B4DFB]"></i> {{ trust_1 }}</span>
+      <span class="text-[#D1D5DB]">&middot;</span>
+      <span class="inline-flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5 text-[#5B4DFB]"></i> {{ trust_2 }}</span>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+    const LOGIN_IS_EN = {{ ('true' if is_en else 'false') }};
+    function togglePass(id, btn) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.type = el.type === 'password' ? 'text' : 'password';
+      btn.innerHTML = el.type === 'password' ? '<i data-lucide="eye" class="w-4 h-4"></i>' : '<i data-lucide="eye-off" class="w-4 h-4"></i>';
+      lucide.createIcons();
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      var p = document.getElementById('login-password');
+      if (p) p.value = '';
+    });
+
+    function fillDemoCredentials() {
+      document.getElementById('login-email').value = '{{ demo_mail }}';
+      document.getElementById('login-password').value = 'demo123';
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const btn = document.getElementById('btn-submit-login');
+      const btnText = document.getElementById('btn-text');
+
+      btn.disabled = true;
+      btnText.innerText = LOGIN_IS_EN ? "Signing in..." : "Memproses...";
+
+      try {
+        try { localStorage.setItem('karivio_lang', LOGIN_IS_EN ? 'en' : 'id'); } catch (_) {}
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+          const nextParam = new URLSearchParams(window.location.search).get('next') || '';
+          const defaultNext = LOGIN_IS_EN ? '/app?lang=en' : '/app';
+          const safeNext = (nextParam.startsWith('/') && !nextParam.startsWith('//')) ? nextParam : defaultNext;
+          window.location.href = safeNext;
+        } else {
+          const errBox = document.getElementById('login-error-box');
+          const errText = document.getElementById('login-error-text');
+          if (errBox && errText) {
+            errText.innerText = data.detail || data.message || (LOGIN_IS_EN ? "Sign in failed. Please check your credentials." : "Gagal masuk. Periksa kembali email dan sandi Anda.");
+            errBox.classList.remove('hidden');
+          }
+          btn.disabled = false;
+          btnText.innerText = "{{ cta_txt }}";
+        }
+      } catch (err) {
+        const errBox = document.getElementById('login-error-box');
+        const errText = document.getElementById('login-error-text');
+        if (errBox && errText) {
+          errText.innerText = LOGIN_IS_EN ? "Connection error to server." : "Terjadi kendala koneksi ke server.";
+          errBox.classList.remove('hidden');
+        }
+        btn.disabled = false;
+        btnText.innerText = "{{ cta_txt }}";
+      }
+    }
+  </script>
+</body>
+</html>

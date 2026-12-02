@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="{{ doc_lang }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page_title }}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='10' fill='%235B4DFB'/><path d='M11.5 10.5V25.5' stroke='white' stroke-width='3.2' stroke-linecap='round'/><path d='M12.5 18.5L23.5 10.5' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/><path d='M18.2 10.5H23.8V15.8' stroke='white' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/><path d='M16.2 16.5L24 25.5' stroke='%23DDD6FE' stroke-width='3.2' stroke-linecap='round'/></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.011em;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* FLOATING CAPSULE ISLAND NAVBAR */
+    .nav-island-container {
+      position: sticky;
+      top: 14px;
+      z-index: 100;
+      padding: 0 16px;
+      width: 100%;
+    }
+    .nav {
+      max-width: 1060px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1.5px solid rgba(226, 232, 240, 0.9);
+      border-radius: 9999px;
+      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 0 1px rgba(15, 23, 42, 0.05);
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .nav-in {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      padding: 0 14px 0 20px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.25rem;
+      text-decoration: none;
+      color: #0F172A;
+      letter-spacing: -0.03em;
+    }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      background: #5B4DFB;
+      border-radius: 9px;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 0.88rem;
+      font-weight: 800;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+    .brand-mark span { color: #FFFFFF; }
+    .nav-links { display: flex; align-items: center; gap: 4px; }
+    .nav-link {
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #334155;
+      text-decoration: none;
+      transition: all 0.15s;
+    }
+    .nav-link:hover, .nav-link.active {
+      color: #5B4DFB;
+      background: #F3F2FF;
+    }
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
+    .lang-switch {
+      display: inline-flex;
+      align-items: center;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      padding: 3px 5px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      margin-right: 4px;
+    }
+    .lang-btn {
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-decoration: none;
+      color: #64748B;
+      transition: all 0.15s;
+    }
+    .lang-btn.active {
+      background: #FFFFFF;
+      color: #0F172A;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .lang-sep { color: #CBD5E1; font-size: 0.7rem; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 8px 18px;
+      border-radius: 9999px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+      white-space: nowrap;
+    }
+    .btn.primary { background: #5B4DFB; color: #fff; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25); }
+    .btn.primary:hover { background: #4A3CE8; transform: translateY(-1px); }
+    .btn.ghost { background: #fff; border: 1px solid #E2E8F0; color: #334155; }
+    .btn.ghost:hover { border-color: #CBD5E1; color: #0F172A; }
+    .mobile-toggle {
+      display: none;
+      background: transparent;
+      border: 1px solid #E2E8F0;
+      border-radius: 8px;
+      padding: 6px;
+      cursor: pointer;
+      color: #0F172A;
+    }
+    .mobile-nav-dropdown {
+      display: none;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(20px);
+      border: 1.5px solid #E2E8F0;
+      border-radius: 20px;
+      margin-top: 8px;
+      box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.12);
+      overflow: hidden;
+    }
+    .mobile-nav-dropdown.open { display: block; }
+    @media (max-width: 900px) {
+      .nav-links { display: none; }
+      .mobile-toggle { display: inline-flex; align-items: center; justify-content: center; }
+      .nav { border-radius: 20px; }
+    }
+    @media (max-width: 520px) {
+      .nav-actions .btn.ghost { display: none; }
+      .nav-in { padding: 0 10px 0 14px; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+  <!-- FLOATING CAPSULE ISLAND NAVBAR -->
+  <div class="nav-island-container">
+    <header class="nav">
+      <div class="nav-in">
+        <a href="{{ ('/' if (not is_en) else '/en') }}" class="brand">
+          <div class="brand-mark" style="background:transparent;padding:0;overflow:hidden;"><svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;" aria-hidden="true"><defs><linearGradient id="kvLogoGrad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#6D5FFF"/><stop offset="100%" stop-color="#4A3CE8"/></linearGradient></defs><rect width="36" height="36" rx="10" fill="url(#kvLogoGrad)"/><path d="M11.5 10.5V25.5" stroke="#FFFFFF" stroke-width="3.1" stroke-linecap="round"/><path d="M12.5 18.5L23.5 10.5" stroke="#FFFFFF" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.2 10.5H23.8V15.8" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.2 16.5L24 25.5" stroke="#DDD6FE" stroke-width="3.1" stroke-linecap="round"/></svg></div>
+          <span>Karivio</span>
+        </a>
+        <nav class="nav-links" aria-label="{{ ('Main Menu' if is_en else 'Menu Utama') }}">
+          <a href="{{ how_url }}" class="nav-link">{{ how_label }}</a>
+          <a href="{{ features_url }}" class="nav-link">{{ features_label }}</a>
+          <a href="{{ pricing_url }}" class="nav-link active">{{ pricing_label }}</a>
+          <a href="{{ faq_url }}" class="nav-link">{{ faq_label }}</a>
+        </nav>
+        <div class="nav-actions">
+          <div class="lang-switch">
+            <a href="/pricing" class="lang-btn {{ ('active' if (not is_en) else '') }}">ID</a>
+            <span class="lang-sep">/</span>
+            <a href="/en/pricing" class="lang-btn {{ ('active' if is_en else '') }}">EN</a>
+          </div>
+          {{ auth_action_btns }}
+          <button id="mobileMenuBtn" class="mobile-toggle" aria-label="Toggle Menu" onclick="toggleLandingMenu()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+      <!-- Mobile Navigation Dropdown -->
+      <div id="mobileNavDropdown" class="mobile-nav-dropdown">
+        <div style="padding: 14px 20px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom: 8px; border-bottom: 1px solid #E2E8F0; margin-bottom: 4px;">
+            <span style="font-size:0.75rem; font-weight:700; color:#64748B; text-transform:uppercase;">{{ ('Language' if is_en else 'Bahasa / Language') }}</span>
+            <div class="lang-switch">
+              <a href="/pricing" class="lang-btn {{ ('active' if (not is_en) else '') }}">ID</a>
+              <span class="lang-sep">/</span>
+              <a href="/en/pricing" class="lang-btn {{ ('active' if is_en else '') }}">EN</a>
+            </div>
+          </div>
+          <a href="{{ how_url }}" class="nav-link" onclick="toggleLandingMenu(false)">{{ how_label }}</a>
+          <a href="{{ features_url }}" class="nav-link" onclick="toggleLandingMenu(false)">{{ features_label }}</a>
+          <a href="{{ pricing_url }}" class="nav-link active" onclick="toggleLandingMenu(false)">{{ pricing_label }}</a>
+          <a href="{{ faq_url }}" class="nav-link" onclick="toggleLandingMenu(false)">{{ faq_label }}</a>
+          <div style="display:flex; gap:8px; padding-top:8px; border-top:1px solid #E2E8F0; margin-top:4px;">
+            {{ mobile_auth_btns }}
+          </div>
+        </div>
+      </div>
+    </header>
+  </div>
+
+  <!-- PRICING HEADER -->
+  <main class="max-w-6xl mx-auto px-4 py-12 flex-1 w-full">
+    <div class="text-center max-w-2xl mx-auto mb-12">
+      <span class="text-[10px] font-extrabold tracking-wider uppercase px-3 py-1 rounded-full bg-[#F3F2FF] text-[#1E40AF] border border-[#DDD6FE] inline-block mb-3">
+        {{ badge_hdr }}
+      </span>
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#111827]">{{ h1_hdr }}</h1>
+      <p class="mt-2.5 text-xs sm:text-sm text-gray-500">{{ sub_hdr }}</p>
+    </div>
+
+    <!-- FREE TRIAL CALLOUT CARD (ALIGNED FULL-WIDTH WITH 3-COL PRICING GRID) -->
+    <div class="max-w-6xl mx-auto mb-6 bg-white border border-gray-200 rounded-2xl px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+      <div class="space-y-1 text-center sm:text-left">
+        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">{{ ('FREE 7 DAYS' if is_en else 'GRATIS 7 HARI') }}</span>
+          <span class="text-sm font-extrabold text-[#111827]">{{ ('Start a 7-Day Free Trial (Safe Copilot Mode)' if is_en else 'Coba Gratis 7 Hari dulu (Mode Copilot Aman)') }}</span>
+        </div>
+        <p class="text-xs text-[#6B7280]">{{ ('3 guided apps/day with Review-Before-Send so you actually see HR replies. No credit card & zero auto-debit.' if is_en else 'Dapat 3 lamaran/hari dengan Review Sebelum Kirim agar sempat lihat balasan HRD. Tanpa kartu kredit & tanpa auto-debit.') }}</p>
+      </div>
+      <a href="{{ ('/app' if is_logged_in else ('/en/register' if is_en else '/register')) }}" class="px-5 py-2.5 rounded-xl bg-[#5B4DFB] hover:bg-[#4A3CE8] text-white text-xs font-bold whitespace-nowrap transition shadow-xs text-center">
+        {{ ('Activate in Dashboard →' if (is_logged_in and is_en) else ('Aktifkan di Dashboard →' if is_logged_in else ('Start 7-Day Free Trial →' if is_en else 'Coba Gratis 7 Hari →'))) }}
+      </a>
+    </div>
+
+    <!-- PRICING CARDS (3 PAID TIERS: GOLD, PLATINUM, VIP TERIMA BERES) -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 max-w-6xl mx-auto mb-12">
+
+      <!-- GOLD PLAN -->
+      <div class="bg-white border border-gray-200 rounded-2xl p-6 flex flex-col justify-between shadow-xs">
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold text-[#111827]">{{ gold_name }}</h3>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-[#1E40AF] border border-indigo-200">{{ gold_save }}</span>
+          </div>
+          <div class="mb-5 flex items-baseline gap-2">
+            <span class="text-3xl font-extrabold text-[#111827]">Rp 49.000</span>
+            <span class="text-xs text-gray-400 line-through">Rp 59.000</span>
+            <span class="text-xs text-gray-500">{{ gold_period }}</span>
+          </div>
+          <p class="text-xs text-gray-600 mb-6">{{ gold_desc }}</p>
+
+          <ul class="space-y-3 text-xs text-gray-700 mb-6">
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ gold_f1 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>JobStreet Indonesia &amp; LinkedIn Jobs</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ gold_f3 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="puzzle" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ gold_f4 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ gold_f5 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ gold_f6 }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <button onclick="openQrisModal('{{ gold_name }}', 49000)"
+          class="w-full py-2.5 px-4 bg-white hover:bg-[#F9FAFB] text-[#111827] border border-gray-300 hover:border-gray-400 text-xs font-bold rounded-xl shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer mt-auto">
+          <i data-lucide="credit-card" class="w-4 h-4 text-[#5B4DFB]"></i>
+          <span>{{ gold_btn }}</span>
+        </button>
+      </div>
+
+      <!-- PLATINUM PRO PLAN -->
+      <div class="bg-white border-2 border-[#5B4DFB] rounded-2xl p-6 relative flex flex-col justify-between shadow-lg shadow-blue-500/5">
+        <div class="absolute -top-3.5 right-6 px-3 py-1 bg-[#5B4DFB] text-white font-extrabold text-[10px] uppercase tracking-wider rounded-full shadow-xs">
+          {{ plat_tag }}
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold text-[#111827]">{{ plat_name }}</h3>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#F3F2FF] text-[#1E40AF] border border-[#DDD6FE]">{{ plat_badge }}</span>
+          </div>
+          <div class="mb-5 flex items-baseline gap-2">
+            <span class="text-3xl font-extrabold text-[#111827]">Rp 99.000</span>
+            <span class="text-xs text-gray-400 line-through">Rp 139.000</span>
+            <span class="text-xs text-gray-500">{{ plat_period }}</span>
+          </div>
+          <p class="text-xs text-gray-600 mb-6">{{ plat_desc }}</p>
+
+          <ul class="space-y-3 text-xs text-gray-700 mb-6">
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ plat_f1 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ plat_f2 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="table" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ plat_f3 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ plat_f4 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-50 text-[#5B4DFB] flex items-center justify-center shrink-0 border border-blue-100">
+                <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ plat_f5 }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <button onclick="openQrisModal('{{ plat_name }}', 99000)"
+          class="w-full py-2.5 px-4 bg-[#5B4DFB] hover:bg-[#4A3CE8] text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer mt-auto">
+          <i data-lucide="credit-card" class="w-4 h-4"></i>
+          <span>{{ plat_btn }}</span>
+        </button>
+      </div>
+
+      <!-- VIP TERIMA BERES PLAN -->
+      <div class="bg-white border-2 border-slate-900 rounded-2xl p-6 relative flex flex-col justify-between shadow-lg shadow-slate-900/5">
+        <div class="absolute -top-3.5 right-6 px-3 py-1 bg-slate-900 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-full shadow-xs">
+          {{ vip_tag }}
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold text-[#111827]">{{ vip_name }}</h3>
+            <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">{{ vip_badge }}</span>
+          </div>
+          <div class="mb-2 flex items-baseline gap-2 flex-wrap">
+            <span class="text-2xl sm:text-3xl font-extrabold text-[#111827] whitespace-nowrap">Rp 149.000</span>
+            <span class="text-xs text-gray-400 line-through whitespace-nowrap">Rp 199.000</span>
+            <span class="text-xs text-gray-500 whitespace-nowrap">{{ vip_period }}</span>
+          </div>
+          <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full font-semibold mb-4 inline-block">{{ vip_promo }}</p>
+          <p class="text-xs text-gray-600 mb-6">{{ vip_desc }}</p>
+
+          <ul class="space-y-3 text-xs text-gray-700 mb-6">
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-900 flex items-center justify-center shrink-0 border border-slate-200">
+                <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ vip_f1 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-900 flex items-center justify-center shrink-0 border border-slate-200">
+                <i data-lucide="phone-call" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ vip_f2 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-900 flex items-center justify-center shrink-0 border border-slate-200">
+                <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ vip_f3 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-900 flex items-center justify-center shrink-0 border border-slate-200">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ vip_f4 }}</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-900 flex items-center justify-center shrink-0 border border-slate-200">
+                <i data-lucide="table" class="w-3.5 h-3.5"></i>
+              </span>
+              <span>{{ vip_f5 }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <button onclick="openQrisModal('{{ vip_name }}', 149000)"
+          class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer mt-auto">
+          <i data-lucide="credit-card" class="w-4 h-4"></i>
+          <span>{{ vip_btn }}</span>
+        </button>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- MODAL PEMBAYARAN TRANSFER BANK MANUAL -->
+  <div id="modal-qris" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-[440px] w-full p-6 shadow-2xl relative text-left">
+      <!-- Header -->
+      <div class="flex items-start justify-between gap-3 mb-3.5">
+        <div>
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full mb-1">
+            <span>{{ modal_verified_chip }}</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-slate-900 leading-snug" id="qris-plan">Gold Standar</h3>
+          <p class="text-xs text-slate-500">{{ modal_inv_lbl }} <span id="qris-invoice" class="font-mono font-bold text-slate-800">INV-...</span></p>
+        </div>
+        <button onclick="closeQrisModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Inline Status / Info Alert -->
+      <div id="qris-status-banner" class="hidden mb-3 p-2.5 rounded-xl text-xs font-medium leading-snug"></div>
+
+      <!-- Hero Total Transfer Box -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 mb-3.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-extrabold text-slate-500 tracking-wider uppercase">{{ modal_hero_lbl }}</span>
+          <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md">
+            {{ modal_code_lbl }} <strong id="qris-code">+Rp ...</strong>
+          </span>
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <div class="text-2xl font-extrabold text-slate-900 tracking-tight tabular-nums" id="qris-total">Rp 49.000</div>
+          <button type="button" onclick="copyAmount(this)" class="inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:border-slate-400 text-slate-800 text-xs font-bold px-2.5 py-1.5 rounded-lg shadow-2xs hover:bg-slate-50 transition cursor-pointer shrink-0">
+            <i data-lucide="copy" class="w-3.5 h-3.5 text-blue-600"></i>
+            <span>{{ modal_copy_amt }}</span>
+          </button>
+        </div>
+        <div class="mt-2.5 p-2 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-800 flex items-center gap-2 leading-tight">
+          <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+          <span>{{ modal_warn }}</span>
+        </div>
+      </div>
+
+      <!-- Destination Bank Account (BCA) -->
+      <div class="text-[11px] font-extrabold text-slate-500 tracking-wider uppercase mb-1.5">{{ modal_select_lbl }}</div>
+
+      <!-- Bank Detail Card -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3 mb-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5 mb-0.5">
+              <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#5B4DFB] text-white">BCA</span>
+              <span class="text-[11px] font-bold text-slate-500" id="pricing-bank-name">Bank Central Asia (BCA)</span>
+            </div>
+            <div class="text-lg font-extrabold text-slate-900 tracking-wider font-mono" id="pricing-bank-acc">5500 598 931</div>
+          </div>
+          <button type="button" onclick="copyCurrentPricingBank(this)" class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-300 hover:border-slate-400 text-slate-800 text-xs font-bold px-2.5 py-1.5 rounded-lg shadow-2xs hover:bg-slate-100 transition cursor-pointer shrink-0">
+            <i data-lucide="copy" class="w-3.5 h-3.5 text-blue-600"></i>
+            <span>{{ modal_copy_acc }}</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5 text-[11px] text-slate-600 mt-2 pt-2 border-t border-dashed border-slate-200">
+          <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+          <span>{{ modal_holder }}</span>
+        </div>
+      </div>
+
+      <!-- Steps Box -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 mb-3.5 space-y-1.5 text-[11px] text-slate-600">
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-slate-200 text-slate-700 font-extrabold text-[9px] flex items-center justify-center shrink-0 mt-0.5">1</span>
+          <span>{{ modal_step1 }}</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-slate-200 text-slate-700 font-extrabold text-[9px] flex items-center justify-center shrink-0 mt-0.5">2</span>
+          <span>{{ modal_step2 }}</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-slate-200 text-slate-700 font-extrabold text-[9px] flex items-center justify-center shrink-0 mt-0.5">3</span>
+          <span>{{ modal_step3 }}</span>
+        </div>
+      </div>
+
+      <!-- WhatsApp CTA -->
+      <div class="space-y-1.5">
+        <a id="btn-wa-confirm" href="#" target="_blank"
+          class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-xs transition cursor-pointer">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.007c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86.173.086.275.072.376-.043.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.099.824z"/></svg>
+          <span>{{ modal_wa_btn }}</span>
+        </a>
+        <p class="text-[11px] text-center text-slate-500">
+          {{ modal_wa_hint }}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-gray-200 py-6 text-center text-xs text-gray-500">
+    <p>© 2026 Karivio. Autonomous Job Application Platform Indonesia.</p>
+  </footer>
+
+  <script>
+    lucide.createIcons();
+
+    let currentOrder = null;
+    let currentPricingBank = 'bca';
+
+    const pricingBanks = {
+      bca: {
+        name: 'Bank Central Asia (BCA)',
+        number: '5500 598 931',
+        raw: '5500598931'
+      }
+    };
+
+    function switchPricingBank(key) {
+      currentPricingBank = 'bca';
+      const b = pricingBanks.bca;
+      document.getElementById('pricing-bank-name').innerText = b.name;
+      document.getElementById('pricing-bank-acc').innerText = b.number;
+    }
+
+    function copyToClipboard(text, btn, successLabel) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      var oldHtml = btn.innerHTML;
+      btn.innerHTML = '<span class="text-emerald-600 font-bold">✓ ' + successLabel + '</span>';
+      setTimeout(function() { btn.innerHTML = oldHtml; }, 2000);
+    }
+
+    function copyCurrentPricingBank(btn) {
+      const b = pricingBanks[currentPricingBank] || pricingBanks.bca;
+      copyToClipboard(b.raw, btn, '{{ ('Copied' if is_en else 'Disalin') }}');
+    }
+
+    function copyAmount(btn) {
+      const val = (currentOrder && currentOrder.total_amount) ? String(currentOrder.total_amount) : '49000';
+      copyToClipboard(val, btn, '{{ ('Copied' if is_en else 'Disalin') }}');
+    }
+
+    function copyRekening(text, btn) {
+      copyToClipboard(text, btn, '{{ ('Copied' if is_en else 'Disalin') }}');
+    }
+
+    async function openQrisModal(planName, amount) {
+      // Wajib login dulu sebelum bisa checkout / melihat rekening pembayaran
+      const isEn = {{ ('true' if is_en else 'false') }};
+      try {
+        const meRes = await fetch('/api/auth/me', { credentials: 'include' });
+        const meData = meRes.ok ? await meRes.json() : null;
+        if (!meData || !meData.authenticated) {
+          const nextUrl = (isEn ? '/en/pricing?plan=' : '/pricing?plan=') + encodeURIComponent(planName);
+          window.location.href = (isEn ? '/en/login?next=' : '/login?next=') + encodeURIComponent(nextUrl);
+          return;
+        }
+      } catch (_) {
+        const nextUrl = (isEn ? '/en/pricing?plan=' : '/pricing?plan=') + encodeURIComponent(planName);
+        window.location.href = (isEn ? '/en/login?next=' : '/login?next=') + encodeURIComponent(nextUrl);
+        return;
+      }
+
+      const modal = document.getElementById('modal-qris');
+      const banner = document.getElementById('qris-status-banner');
+      if (banner) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+      }
+      modal.classList.remove('hidden');
+      switchPricingBank('bca');
+
+      // Prefill immediately with accurate selected plan & BCA WhatsApp Web link
+      const fallbackCode = 100 + Math.floor(Math.random() * 899);
+      const fallbackTotal = Number(amount || 49000) + fallbackCode;
+      const fallbackInv = 'INV-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + fallbackCode;
+      const fallbackWaMsg = isEn
+        ? ('Hello Karivio Admin, I would like to confirm payment for ' + planName + ' Plan (Invoice: ' + fallbackInv + ', Total Transfer: Rp ' + fallbackTotal.toLocaleString('id-ID') + ' to BCA 5500598931 a.n. Jafar Rohmadi).')
+        : ('Halo Admin Karivio, saya ingin konfirmasi pembayaran Paket ' + planName + ' (Invoice: ' + fallbackInv + ', Total Transfer: Rp ' + fallbackTotal.toLocaleString('id-ID') + ' ke BCA 5500598931 a.n. Jafar Rohmadi).');
+      const fallbackWaUrl = 'https://web.whatsapp.com/send?phone=' + ('62857' + '17361403') + '&text=' + encodeURIComponent(fallbackWaMsg);
+
+      currentOrder = { invoice_no: fallbackInv, plan_name: planName, unique_code: fallbackCode, total_amount: fallbackTotal, wa_link: fallbackWaUrl };
+      document.getElementById('qris-invoice').innerText = fallbackInv;
+      document.getElementById('qris-plan').innerText = isEn ? (planName + ' Plan') : ('Paket ' + planName);
+      document.getElementById('qris-code').innerText = '+Rp ' + fallbackCode;
+      document.getElementById('qris-total').innerText = 'Rp ' + fallbackTotal.toLocaleString('id-ID');
+      document.getElementById('btn-wa-confirm').href = fallbackWaUrl;
+
+      try {
+        const res = await fetch('/api/payments/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan_name: planName, amount: amount })
+        });
+        const data = await res.json().catch(function() { return {}; });
+        if (res.ok && data.status === 'success' && data.order) {
+          const order = data.order;
+          currentOrder = order;
+          document.getElementById('qris-invoice').innerText = order.invoice_no;
+          document.getElementById('qris-plan').innerText = isEn ? (order.plan_name + ' Plan') : ('Paket ' + order.plan_name);
+          document.getElementById('qris-code').innerText = '+Rp ' + order.unique_code;
+          document.getElementById('qris-total').innerText = 'Rp ' + order.total_amount.toLocaleString('id-ID');
+          document.getElementById('btn-wa-confirm').href = order.wa_link;
+        } else if (res.status === 401 && banner) {
+          banner.className = 'mb-3 p-2.5 rounded-xl text-xs font-medium leading-snug bg-indigo-50 border border-indigo-200 text-indigo-900';
+          banner.innerHTML = isEn
+            ? 'Not signed in yet. You can transfer &amp; confirm directly via WhatsApp Admin below, or <a href="/login" class="underline font-bold">Sign In</a> to auto-track your invoice.'
+            : 'Belum login? Anda tetap bisa langsung transfer &amp; konfirmasi via WhatsApp Admin di bawah, atau <a href="/login" class="underline font-bold">Masuk</a> agar invoice tercatat otomatis.';
+          banner.classList.remove('hidden');
+        } else if (!res.ok && data.detail && banner) {
+          banner.className = 'mb-3 p-2.5 rounded-xl text-xs font-medium leading-snug bg-amber-50 border border-amber-200 text-amber-900';
+          banner.innerText = data.detail;
+          banner.classList.remove('hidden');
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      lucide.createIcons();
+    }
+
+    function closeQrisModal() {
+      document.getElementById('modal-qris').classList.add('hidden');
+    }
+
+    // Backward-compatible alias
+    window.openPaymentModal = openQrisModal;
+    window.closePaymentModal = closeQrisModal;
+
+    (function() {
+      var params = new URLSearchParams(window.location.search);
+      var plan = (params.get('plan') || '').toLowerCase();
+      if (plan === 'gold') openQrisModal('Gold', 49000);
+      else if (plan === 'platinum') openQrisModal('Platinum', 99000);
+      else if (plan === 'vip') openQrisModal('VIP', 149000);
+    })();
+
+    function toggleLandingMenu(force) {
+      var d = document.getElementById('mobileNavDropdown');
+      if (!d) return;
+      if (typeof force === 'boolean') {
+        if (force) d.classList.add('open');
+        else d.classList.remove('open');
+      } else {
+        d.classList.toggle('open');
+      }
+    }
+  </script>
+</body>
+</html>

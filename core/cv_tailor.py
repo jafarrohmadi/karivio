@@ -11,6 +11,7 @@ import re
 import json
 import html
 from typing import Dict, List, Any, Optional, Tuple
+from core.templating import render_template
 
 # Curated cross-industry ATS skill dictionary (Indonesia & Global)
 KNOWN_ATS_KEYWORDS = [
@@ -422,70 +423,19 @@ def render_ats_cv_html(profile: Dict[str, Any], tailored: Dict[str, Any], templa
     else:
         skills_section_body = f'<p class="skills">{", ".join(_esc(s) for s in skills)}</p>'
 
-    return f"""<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8">
-  <title>CV ATS — {_esc(full_name)}</title>
-  <style>
-    @page {{ size: A4; margin: 13mm 15mm; }}
-    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    body {{
-      font-family: {font_family};
-      color: #111827;
-      background: #FFFFFF;
-      font-size: 10.2pt;
-      line-height: 1.46;
-      padding: 28px 34px;
-      max-width: 794px;
-      margin: 0 auto;
-    }}
-    @media print {{
-      body {{ padding: 0; max-width: none; }}
-    }}
-    header {{ text-align: {header_align}; margin-bottom: 14px; padding-bottom: 10px; border-bottom: {sec_border}; }}
-    h1 {{ font-size: {'21pt' if is_resume_com else '20pt'}; font-weight: 800; letter-spacing: {'0.6px' if is_resume_com else '-0.3px'}; text-transform: {'uppercase' if is_resume_com else 'none'}; color: {accent}; margin-bottom: 3px; }}
-    .headline {{ font-size: 10.2pt; font-weight: 600; color: #374151; margin-bottom: 4px; }}
-    .contact {{ font-size: 9.2pt; color: #4B5563; }}
-    section {{ margin-top: 13px; }}
-    h2 {{
-      font-size: 9.8pt;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      color: {accent};
-      border-bottom: 1px solid #D1D5DB;
-      padding-bottom: 3px;
-      margin-bottom: 8px;
-    }}
-    .summary {{ font-size: 9.9pt; color: #1F2937; text-align: left; }}
-    .item {{ margin-bottom: 10px; page-break-inside: avoid; }}
-    .item-head {{ display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }}
-    .role {{ font-weight: 700; color: #111827; font-size: 10.4pt; }}
-    .org {{ font-weight: 600; color: #374151; }}
-    .meta {{ font-size: 9pt; color: #4B5563; font-weight: 600; white-space: nowrap; }}
-    .submeta {{ font-size: 9.2pt; color: #4B5563; margin-top: 1px; margin-bottom: 4px; }}
-    .bullets {{ margin-left: 17px; margin-top: 3px; }}
-    .bullets li {{ margin-bottom: 3px; font-size: 9.7pt; color: #1F2937; }}
-    .skills {{ font-size: 9.8pt; color: #1F2937; line-height: 1.55; }}
-    .skills-grid {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; margin-left: 16px; font-size: 9.5pt; color: #1F2937; }}
-    .skills-grid li {{ line-height: 1.4; }}
-  </style>
-</head>
-<body>
-  <header>
-    <h1>{_esc(full_name)}</h1>
-    {f'<div class="headline">{_esc(headline)}</div>' if headline else ''}
-    {f'<div class="contact">{contact_line}</div>' if contact_line else ''}
-  </header>
-
-  {f'<section><h2>{"Professional Summary" if is_resume_com else "Ringkasan Profesional"}</h2><p class="summary">{_esc(summary)}</p></section>' if summary else ''}
-
-  {f'<section><h2>{"Work Experience" if is_resume_com else "Pengalaman Kerja"}</h2>{"".join(exp_html_parts)}</section>' if exp_html_parts else ''}
-
-  {f'<section><h2>{"Education" if is_resume_com else "Pendidikan"}</h2>{"".join(edu_html_parts)}</section>' if edu_html_parts else ''}
-
-  {f'<section><h2>{"Skills" if is_resume_com else "Keahlian &amp; Kompetensi"}</h2>{skills_section_body}</section>' if skills else ''}
-</body>
-</html>
-"""
+    return render_template(
+        "cv/ats_resume.html",
+        accent=accent,
+        font_family=font_family,
+        header_align=header_align,
+        is_resume_com=is_resume_com,
+        sec_border=sec_border,
+        expr_1=_esc(full_name),
+        expr_2=_esc(full_name),
+        expr_3=f'<div class="headline">{_esc(headline)}</div>' if headline else '',
+        expr_4=f'<div class="contact">{contact_line}</div>' if contact_line else '',
+        expr_5=f'<section><h2>{"Professional Summary" if is_resume_com else "Ringkasan Profesional"}</h2><p class="summary">{_esc(summary)}</p></section>' if summary else '',
+        expr_6=f'<section><h2>{"Work Experience" if is_resume_com else "Pengalaman Kerja"}</h2>{"".join(exp_html_parts)}</section>' if exp_html_parts else '',
+        expr_7=f'<section><h2>{"Education" if is_resume_com else "Pendidikan"}</h2>{"".join(edu_html_parts)}</section>' if edu_html_parts else '',
+        expr_8=f'<section><h2>{"Skills" if is_resume_com else "Keahlian &amp; Kompetensi"}</h2>{skills_section_body}</section>' if skills else '',
+    )

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="{{ doc_lang }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page_title }}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='10' fill='%235B4DFB'/><path d='M11.5 10.5V25.5' stroke='white' stroke-width='3.2' stroke-linecap='round'/><path d='M12.5 18.5L23.5 10.5' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/><path d='M18.2 10.5H23.8V15.8' stroke='white' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/><path d='M16.2 16.5L24 25.5' stroke='%23DDD6FE' stroke-width='3.2' stroke-linecap='round'/></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #F9FAFC;
+      color: #111827;
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.012em;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .auth-card {
+      background: rgba(255, 255, 255, 0.97);
+      border: 1px solid #ECEEF5;
+      box-shadow: 0 24px 64px -20px rgba(91, 77, 251, 0.14), 0 4px 16px -4px rgba(17, 24, 39, 0.04);
+    }
+    .auth-input {
+      background-color: #FAFBFD;
+      border: 1px solid #E5E7EB;
+    }
+    .auth-input:focus {
+      background-color: #FFFFFF;
+      border-color: #5B4DFB;
+      box-shadow: 0 0 0 4px rgba(91, 77, 251, 0.12);
+    }
+    .plan-opt {
+      border: 1.5px solid #E5E7EB;
+      background: #FAFBFD;
+      transition: all 0.16s ease;
+    }
+    .plan-opt:hover { border-color: #C7D2FE; background: #FFFFFF; }
+    .plan-opt.selected {
+      border-color: #5B4DFB;
+      background: #F5F3FF;
+      box-shadow: 0 6px 18px -8px rgba(91, 77, 251, 0.28);
+    }
+  </style>
+</head>
+<body class="min-h-screen relative overflow-x-hidden flex flex-col">
+
+  <!-- Static Scenic Horizon Backdrop -->
+  <div class="fixed inset-0 pointer-events-none select-none overflow-hidden z-0" aria-hidden="true">
+    <div style="position:absolute;width:620px;height:620px;top:-220px;left:-140px;border-radius:9999px;background:radial-gradient(circle, rgba(91,77,251,0.14) 0%, rgba(167,139,250,0.05) 48%, rgba(255,255,255,0) 72%);"></div>
+    <div style="position:absolute;width:580px;height:580px;top:-160px;right:-140px;border-radius:9999px;background:radial-gradient(circle, rgba(124,58,237,0.11) 0%, rgba(91,77,251,0.04) 48%, rgba(255,255,255,0) 72%);"></div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-2 flex items-center justify-between gap-3">
+    <a href="{{ home_url }}" class="inline-flex items-center gap-2.5 group">
+      <div class="w-9 h-9 rounded-xl overflow-hidden shadow-md shadow-[#5B4DFB]/25 group-hover:scale-105 transition shrink-0">
+        <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full block" aria-hidden="true"><defs><linearGradient id="kvLogoGradR" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#6D5FFF"/><stop offset="100%" stop-color="#4A3CE8"/></linearGradient></defs><rect width="36" height="36" rx="10" fill="url(#kvLogoGradR)"/><path d="M11.5 10.5V25.5" stroke="#FFFFFF" stroke-width="3.1" stroke-linecap="round"/><path d="M12.5 18.5L23.5 10.5" stroke="#FFFFFF" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.2 10.5H23.8V15.8" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.2 16.5L24 25.5" stroke="#DDD6FE" stroke-width="3.1" stroke-linecap="round"/></svg>
+      </div>
+      <div class="text-left">
+        <span class="block text-lg font-extrabold tracking-tight text-[#111827] leading-none">Karivio</span>
+        <span class="block text-[10px] font-semibold text-[#6B7280] mt-0.5">We Apply. You Interview.</span>
+      </div>
+    </a>
+    <div class="flex items-center gap-2.5">
+      <div class="inline-flex items-center bg-white border border-[#E5E7EB] rounded-full p-0.5 text-[11px] font-extrabold shadow-2xs">
+        <a href="/register" class="px-2.5 py-1 rounded-full transition {{ ('bg-[#5B4DFB] text-white' if (not is_en) else 'text-[#6B7280] hover:text-[#111827]') }}">ID</a>
+        <a href="/en/register" class="px-2.5 py-1 rounded-full transition {{ ('bg-[#5B4DFB] text-white' if is_en else 'text-[#6B7280] hover:text-[#111827]') }}">EN</a>
+      </div>
+      <a href="{{ login_url }}" class="text-xs font-bold text-[#4B5563] hover:text-[#5B4DFB] px-3 py-1.5 rounded-full bg-white border border-[#E5E7EB] shadow-2xs transition whitespace-nowrap">
+        {{ ('Log in' if is_en else 'Masuk') }}
+      </a>
+    </div>
+  </header>
+
+  <!-- Main 2-Column Conversion Layout -->
+  <main class="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1">
+    <div class="max-w-2xl mb-6">
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111827]">{{ h1_txt }}</h1>
+      <p class="mt-2 text-xs sm:text-sm text-[#4B5563] leading-relaxed">{{ sub_txt }}</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- LEFT COLUMN: PLAN PICKER + REGISTER FORM -->
+      <div class="lg:col-span-7 space-y-5">
+        <div class="auth-card rounded-3xl p-6 sm:p-7">
+          <div id="reg-ref-banner" class="hidden mb-4 p-3 bg-[#F3F2FF] border border-[#DDD6FE] rounded-xl text-xs text-[#4A3CE8] font-bold flex items-center gap-2">
+            <i data-lucide="gift" class="w-4 h-4 text-[#5B4DFB] shrink-0"></i>
+            <span>{{ ('Referral invite active:' if is_en else 'Undangan Referral aktif:') }} <strong id="reg-ref-code-text" class="mono"></strong></span>
+          </div>
+          <div id="reg-error-box" class="hidden mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-medium flex items-center gap-2">
+            <svg class="w-4 h-4 text-red-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01"/></svg>
+            <span id="reg-error-text"></span>
+          </div>
+          {{ err_html }}
+
+          <form id="register-form" onsubmit="handleRegister(event)" class="space-y-4">
+            <!-- Plan Selector -->
+            <div>
+              <label class="block text-xs font-extrabold text-[#374151] mb-2">
+                {{ ('Target Plan (Start free 7-day trial first, pay only if you like it)' if is_en else 'Target Paket (Mulai Trial Gratis 7 Hari dulu, bayar nanti kalau cocok)') }}
+              </label>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="reg-plan-grid">
+                <button type="button" onclick="selectRegPlan('gold')" data-plan-card="gold" class="plan-opt rounded-2xl p-3 text-left cursor-pointer">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-xs font-extrabold text-[#111827]">Gold</span>
+                    <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">30/{{ ('day' if is_en else 'hari') }}</span>
+                  </div>
+                  <div class="text-sm font-black text-[#5B4DFB] mt-1">Rp 49rb<span class="text-[10px] font-semibold text-[#6B7280]">/30{{ ('d' if is_en else 'hr') }}</span></div>
+                  <div class="text-[10px] text-[#6B7280] mt-0.5">{{ ('AI Tailor CV + Copilot' if is_en else 'AI Tailor CV + Copilot') }}</div>
+                </button>
+                <button type="button" onclick="selectRegPlan('platinum')" data-plan-card="platinum" class="plan-opt selected rounded-2xl p-3 text-left cursor-pointer relative">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-xs font-extrabold text-[#111827]">Platinum</span>
+                    <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-[#5B4DFB] text-white">{{ ('Popular' if is_en else 'Populer') }}</span>
+                  </div>
+                  <div class="text-sm font-black text-[#5B4DFB] mt-1">Rp 99rb<span class="text-[10px] font-semibold text-[#6B7280]">/30{{ ('d' if is_en else 'hr') }}</span></div>
+                  <div class="text-[10px] text-[#6B7280] mt-0.5">Full AI + STAR + 60/{{ ('d' if is_en else 'hr') }}</div>
+                </button>
+                <button type="button" onclick="selectRegPlan('vip')" data-plan-card="vip" class="plan-opt rounded-2xl p-3 text-left cursor-pointer">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-xs font-extrabold text-[#111827]">VIP</span>
+                    <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800">90/{{ ('day' if is_en else 'hari') }}</span>
+                  </div>
+                  <div class="text-sm font-black text-[#5B4DFB] mt-1">Rp 149rb<span class="text-[10px] font-semibold text-[#6B7280]">/30{{ ('d' if is_en else 'hr') }}</span></div>
+                  <div class="text-[10px] text-[#6B7280] mt-0.5">{{ ('1-on-1 Coaching + WA' if is_en else '1-on-1 Coaching + WA') }}</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-bold text-[#374151] mb-1">{{ ('Full Name' if is_en else 'Nama Lengkap') }}</label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA3AF]">
+                    <i data-lucide="user" class="w-4 h-4"></i>
+                  </span>
+                  <input type="text" id="reg-name" required placeholder="{{ ('e.g. Alex Morgan' if is_en else 'Contoh: Alex Morgan') }}"
+                    class="auth-input w-full pl-10 pr-3.5 py-2.5 rounded-xl text-xs text-[#111827] placeholder-[#9CA3AF] focus:outline-none transition">
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#374151] mb-1">{{ ('WhatsApp Number' if is_en else 'Nomor WhatsApp') }}</label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA3AF]">
+                    <i data-lucide="phone" class="w-4 h-4"></i>
+                  </span>
+                  <input type="tel" id="reg-phone" required placeholder="0812xxxxxxxx"
+                    class="auth-input w-full pl-10 pr-3.5 py-2.5 rounded-xl text-xs text-[#111827] placeholder-[#9CA3AF] focus:outline-none transition">
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-bold text-[#374151] mb-1">{{ ('Email Address' if is_en else 'Alamat Email') }}</label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA3AF]">
+                    <i data-lucide="mail" class="w-4 h-4"></i>
+                  </span>
+                  <input type="email" id="reg-email" required placeholder="{{ ('Enter your active email' if is_en else 'Masukkan alamat email aktif Anda') }}"
+                    class="auth-input w-full pl-10 pr-3.5 py-2.5 rounded-xl text-xs text-[#111827] placeholder-[#9CA3AF] focus:outline-none transition">
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#374151] mb-1">{{ ('Password (min. 6 chars)' if is_en else 'Kata Sandi (min. 6 karakter)') }}</label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA3AF]">
+                    <i data-lucide="lock" class="w-4 h-4"></i>
+                  </span>
+                  <input type="password" id="reg-password" required minlength="6" placeholder="{{ ('Minimum 6 characters' if is_en else 'Minimal 6 karakter') }}"
+                    class="auth-input w-full pl-10 pr-10 py-2.5 rounded-xl text-xs text-[#111827] placeholder-[#9CA3AF] focus:outline-none transition">
+                  <button type="button" onclick="toggleRegPass('reg-password', this)" class="absolute inset-y-0 right-0 pr-3 flex items-center text-[#9CA3AF] hover:text-[#4B5563] cursor-pointer" title="{{ ('Show password' if is_en else 'Tampilkan kata sandi') }}">
+                    <i data-lucide="eye" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-bold text-[#374151] mb-1">{{ ('How did you hear about us? (optional)' if is_en else 'Tahu Karivio dari mana? (opsional)') }}</label>
+                <select id="reg-source" class="auth-input w-full px-3.5 py-2.5 rounded-xl text-xs text-[#111827] focus:outline-none transition">
+                  <option value="">{{ ('Choose one' if is_en else 'Pilih salah satu') }}</option>
+                  <option value="tiktok">TikTok</option>
+                  <option value="instagram">Instagram</option>
+                  <option value="linkedin">LinkedIn</option>
+                  <option value="google">Google Search</option>
+                  <option value="friend">{{ ('A friend told me' if is_en else 'Direkomendasikan teman') }}</option>
+                  <option value="group">{{ ('WhatsApp / Telegram group' if is_en else 'Grup WhatsApp / Telegram') }}</option>
+                  <option value="other">{{ ('Other' if is_en else 'Lainnya') }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#374151] mb-1">{{ ('Referral Code (optional)' if is_en else 'Kode Referral (opsional)') }}</label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA3AF]">
+                    <i data-lucide="gift" class="w-4 h-4"></i>
+                  </span>
+                  <input type="text" id="reg-ref-input" placeholder="{{ ('e.g. KRV-XXXX' if is_en else 'Contoh: KRV-XXXX') }}"
+                    class="auth-input w-full pl-10 pr-3.5 py-2.5 rounded-xl text-xs text-[#111827] placeholder-[#9CA3AF] focus:outline-none transition uppercase mono">
+                </div>
+              </div>
+            </div>
+
+            <label class="flex items-start gap-2.5 pt-1 cursor-pointer select-none">
+              <input type="checkbox" id="reg-agree" required checked class="mt-0.5 rounded border-gray-300 text-[#5B4DFB] focus:ring-[#5B4DFB]">
+              <span class="text-[11px] text-[#4B5563] leading-relaxed">
+                {{ ('I agree to the' if is_en else 'Saya menyetujui') }}
+                <a href="/terms" target="_blank" class="text-[#5B4DFB] font-bold hover:underline">{{ ('Terms of Service' if is_en else 'Ketentuan Layanan') }}</a> &amp;
+                <a href="/privacy" target="_blank" class="text-[#5B4DFB] font-bold hover:underline">{{ ('Privacy Policy (UU PDP)' if is_en else 'Kebijakan Privasi (UU PDP)') }}</a>
+                {{ (' and understand how browser automation works on JobStreet, LinkedIn & Glints.' if is_en else ' serta memahami cara kerja otomasi browser di JobStreet, LinkedIn & Glints.') }}
+              </span>
+            </label>
+
+            <button type="submit" id="btn-submit-reg"
+              class="w-full py-3.5 px-4 bg-[#5B4DFB] hover:bg-[#4A3CE8] text-white text-sm font-extrabold rounded-xl shadow-md shadow-[#5B4DFB]/25 transition flex items-center justify-center gap-2 cursor-pointer">
+              <span id="btn-reg-text">{{ cta_txt }}</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+            <p class="text-[11px] text-center font-semibold text-[#6B7280]">{{ cta_sub }}</p>
+          </form>
+
+          <div class="mt-5 pt-4 border-t border-[#F1F3F9] text-center">
+            <p class="text-xs text-[#6B7280]">
+              {{ ('Already have an account?' if is_en else 'Sudah punya akun?') }}
+              <a href="{{ login_url }}" class="font-bold text-[#5B4DFB] hover:underline ml-1">{{ ('Sign in here' if is_en else 'Masuk ke Sini') }}</a>
+            </p>
+          </div>
+        </div>
+
+        <!-- "Have These Ready" Security Reassurance -->
+        <div class="bg-white/90 border border-[#ECEEF5] rounded-2xl p-5 shadow-2xs">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#111827] mb-3">
+            {{ ('Have these ready (100% private)' if is_en else 'Yang Perlu Disiapkan (100% Aman & Privat)') }}
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#4B5563]">
+            <div class="flex items-start gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-[#EEF2FF] text-[#5B4DFB] flex items-center justify-center shrink-0"><i data-lucide="shield-check" class="w-4 h-4"></i></span>
+              <div>
+                <div class="font-bold text-[#111827]">{{ ('JobStreet / LinkedIn / Glints in Chrome' if is_en else 'Akun Portal Login di Chrome') }}</div>
+                <p class="text-[11px] text-[#6B7280] mt-0.5">{{ ('Karivio NEVER asks for your portal login credentials.' if is_en else 'Karivio TIDAK PERNAH meminta kata sandi JobStreet, LinkedIn, atau Glints kamu.') }}</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><i data-lucide="file-text" class="w-4 h-4"></i></span>
+              <div>
+                <div class="font-bold text-[#111827]">{{ ('Your latest CV (PDF or DOCX)' if is_en else 'File CV terakhirmu (PDF / DOCX)') }}</div>
+                <p class="text-[11px] text-[#6B7280] mt-0.5">{{ ('Upload once and your profile auto-fills into a clean ATS PDF.' if is_en else 'Upload sekali, profil langsung terisi otomatis & jadi CV ATS resmi.') }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: "AFTER YOU SIGN UP" 4-STEP TIMELINE -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="auth-card rounded-3xl p-6 sm:p-7">
+          <div class="flex items-center justify-between gap-2 mb-5">
+            <h2 class="text-base font-extrabold text-[#111827]">{{ ('After you sign up' if is_en else 'Setelah kamu daftar') }}</h2>
+            <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{{ ('7-Day Free Trial' if is_en else 'Trial 7 Hari Gratis') }}</span>
+          </div>
+
+          <ol class="space-y-4 relative before:absolute before:left-[13px] before:top-3 before:bottom-3 before:w-[2px] before:bg-[#E5E7EB]">
+            <li class="relative pl-9">
+              <span class="absolute left-0 top-0.5 w-7 h-7 rounded-full bg-[#5B4DFB] text-white text-xs font-extrabold flex items-center justify-center shadow-xs">1</span>
+              <div class="text-xs font-extrabold text-[#111827]">{{ ('Start free on 7-Day Trial (Safe Copilot, 3/day)' if is_en else 'Mulai gratis di Trial 7 Hari (Copilot Aman, 3/hari)') }}</div>
+              <p id="reg-step1-desc" class="text-[11px] text-[#6B7280] mt-1 leading-relaxed">
+                {{ ("No credit card needed. Test Safe Copilot live first, then upgrade to Platinum (Rp 99,000 / 30 days) only when you're happy." if is_en else 'Tanpa kartu kredit. Coba langsung Mode Copilot Aman dulu, baru upgrade ke Platinum (Rp 99.000 / 30 hari) kalau sudah cocok.') }}
+              </p>
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#F3F4F6] text-[#374151]">Transfer BCA</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#F3F4F6] text-[#374151]">{{ ('No Auto-Debit' if is_en else 'Tanpa Auto-Debit') }}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#F3F4F6] text-[#374151]">{{ ('Instant 24/7' if is_en else 'Aktivasi 24/7') }}</span>
+              </div>
+            </li>
+            <li class="relative pl-9">
+              <span class="absolute left-0 top-0.5 w-7 h-7 rounded-full bg-[#EEF2FF] text-[#5B4DFB] border border-[#C7D2FE] text-xs font-extrabold flex items-center justify-center">2</span>
+              <div class="text-xs font-extrabold text-[#111827]">{{ ('Upload your CV (10 seconds)' if is_en else 'Upload file CV kamu (10 detik)') }}</div>
+              <p class="text-[11px] text-[#6B7280] mt-0.5 leading-relaxed">
+                {{ ('Auto-extracts work history, skills & education into your profile and generates a clean ATS PDF.' if is_en else 'Riwayat kerja, skill & pendidikan otomatis terisi ke profil sekaligus dicetak jadi CV ATS PDF.') }}
+              </p>
+            </li>
+            <li class="relative pl-9">
+              <span class="absolute left-0 top-0.5 w-7 h-7 rounded-full bg-[#EEF2FF] text-[#5B4DFB] border border-[#C7D2FE] text-xs font-extrabold flex items-center justify-center">3</span>
+              <div class="text-xs font-extrabold text-[#111827]">{{ ('Install Chrome / Firefox Extension' if is_en else 'Pasang Ekstensi Chrome / Firefox') }}</div>
+              <p class="text-[11px] text-[#6B7280] mt-0.5 leading-relaxed">
+                {{ ('Runs directly inside your own browser session with Karivio Shield pacing & salary range protection.' if is_en else 'Berjalan langsung di browser kamu sendiri dengan jeda alami Karivio Shield & filter gaji aman.') }}
+              </p>
+            </li>
+            <li class="relative pl-9">
+              <span class="absolute left-0 top-0.5 w-7 h-7 rounded-full bg-[#EEF2FF] text-[#5B4DFB] border border-[#C7D2FE] text-xs font-extrabold flex items-center justify-center">4</span>
+              <div class="text-xs font-extrabold text-[#111827]">{{ ('Press Start and track everything in Kanban' if is_en else 'Klik Mulai, lalu pantau hasil di Kanban') }}</div>
+              <p class="text-[11px] text-[#6B7280] mt-0.5 leading-relaxed">
+                {{ ('Every submitted application, interview invite, and HR chat reply is organized automatically.' if is_en else 'Semua lamaran terkirim, jadwal interview, dan balasan chat HRD tercatat rapi otomatis.') }}
+              </p>
+            </li>
+          </ol>
+
+          <div class="mt-5 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-semibold flex items-center gap-2.5">
+            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            <span>{{ ('After that, Karivio applies while you prepare for interviews.' if is_en else 'Setelah itu, Karivio yang melamar sementara kamu fokus siapin interview.') }}</span>
+          </div>
+        </div>
+
+        <div class="bg-white/90 border border-[#ECEEF5] rounded-2xl p-4 flex items-center justify-between gap-3 text-xs">
+          <div>
+            <div class="font-extrabold text-[#111827]">{{ ('Need help setting up?' if is_en else 'Butuh bantuan setup?') }}</div>
+            <div class="text-[11px] text-[#6B7280]">{{ ('Chat directly with Karivio Support on WhatsApp.' if is_en else 'Chat langsung dengan tim Support Karivio di WhatsApp.') }}</div>
+          </div>
+          <a href="{{ wa_support_url }}" target="_blank" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold whitespace-nowrap transition">WhatsApp &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    lucide.createIcons();
+    const REG_IS_EN = {{ ('true' if is_en else 'false') }};
+    const PLAN_META = {
+      gold: { name: 'Gold', price: 'Rp 49.000', priceEn: 'Rp 49,000', quota: 30 },
+      platinum: { name: 'Platinum', price: 'Rp 99.000', priceEn: 'Rp 99,000', quota: 60 },
+      vip: { name: 'VIP', price: 'Rp 149.000', priceEn: 'Rp 149,000', quota: 90 }
+    };
+    let selectedRegPlan = 'platinum';
+
+    function selectRegPlan(key) {
+      const k = (key || 'platinum').toLowerCase();
+      selectedRegPlan = PLAN_META[k] ? k : (k === 'pro' ? 'platinum' : 'platinum');
+      document.querySelectorAll('[data-plan-card]').forEach(el => {
+        el.classList.toggle('selected', el.getAttribute('data-plan-card') === selectedRegPlan);
+      });
+      const meta = PLAN_META[selectedRegPlan];
+      const desc = document.getElementById('reg-step1-desc');
+      if (desc && meta) {
+        desc.textContent = REG_IS_EN
+          ? `No credit card needed. Test auto-apply live first, then upgrade to ${meta.name} (${meta.priceEn} / 30 days) only when you're happy.`
+          : `Tanpa kartu kredit. Coba langsung lamar otomatis dulu, baru upgrade ke ${meta.name} (${meta.price} / 30 hari) kalau sudah cocok.`;
+      }
+    }
+
+    const sp = new URLSearchParams(window.location.search);
+    const incomingPlan = (sp.get('plan') || '').trim().toLowerCase();
+    if (incomingPlan) selectRegPlan(incomingPlan);
+
+    const incomingRefCode = (sp.get('ref') || '').trim().toUpperCase();
+    if (incomingRefCode) {
+      const rb = document.getElementById('reg-ref-banner');
+      const rt = document.getElementById('reg-ref-code-text');
+      const ri = document.getElementById('reg-ref-input');
+      if (rb && rt) { rt.innerText = incomingRefCode; rb.classList.remove('hidden'); }
+      if (ri) ri.value = incomingRefCode;
+    }
+
+    function toggleRegPass(id, btn) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.type = el.type === 'password' ? 'text' : 'password';
+      btn.innerHTML = el.type === 'password' ? '<i data-lucide="eye" class="w-4 h-4"></i>' : '<i data-lucide="eye-off" class="w-4 h-4"></i>';
+      lucide.createIcons();
+    }
+
+    async function handleRegister(e) {
+      if (e) e.preventDefault();
+      const full_name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const whatsapp = document.getElementById('reg-phone').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const refInputVal = (document.getElementById('reg-ref-input')?.value || '').trim().toUpperCase();
+      const referral_code = refInputVal || incomingRefCode;
+
+      const btn = document.getElementById('btn-submit-reg');
+      const btnText = document.getElementById('btn-reg-text');
+
+      btn.disabled = true;
+      btnText.innerText = REG_IS_EN ? "Creating account..." : "Mendaftarkan...";
+
+      try {
+        try { localStorage.setItem('karivio_lang', REG_IS_EN ? 'en' : 'id'); } catch (_) {}
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ full_name, email, whatsapp, password, referral_code })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+          const nextParam = sp.get('next') || '';
+          let targetUrl = '/app';
+          if (nextParam.startsWith('/') && !nextParam.startsWith('//')) {
+            targetUrl = nextParam;
+          } else if (['gold', 'platinum', 'vip'].includes(incomingPlan)) {
+            targetUrl = (REG_IS_EN ? '/en/pricing?plan=' : '/pricing?plan=') + encodeURIComponent(incomingPlan);
+          }
+          window.location.href = targetUrl;
+        } else {
+          const errBox = document.getElementById('reg-error-box');
+          const errText = document.getElementById('reg-error-text');
+          if (errBox && errText) {
+            errText.innerText = data.detail || data.message || (REG_IS_EN ? "Registration failed. Please try again." : "Gagal mendaftar. Silakan coba lagi.");
+            errBox.classList.remove('hidden');
+          }
+          btn.disabled = false;
+          btnText.innerText = "{{ cta_txt }}";
+        }
+      } catch (err) {
+        const errBox = document.getElementById('reg-error-box');
+        const errText = document.getElementById('reg-error-text');
+        if (errBox && errText) {
+          errText.innerText = REG_IS_EN ? "Connection error to server." : "Terjadi kendala koneksi ke server.";
+          errBox.classList.remove('hidden');
+        }
+        btn.disabled = false;
+        btnText.innerText = "{{ cta_txt }}";
+      }
+    }
+  </script>
+</body>
+</html>
