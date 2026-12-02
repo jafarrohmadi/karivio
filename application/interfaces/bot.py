@@ -29,7 +29,7 @@ class BackgroundRunner(Protocol):
 
 class JobFeed(Protocol):
     def fetch(self, keyword: str, location: str, blacklist: List[str], applied_pairs: Set[Tuple[str, str]],
-              applied_ids: Set[str], limit: int, min_salary: int) -> List[Dict[str, Any]]: ...
+              applied_ids: Set[str], limit: int, min_salary: int, strict_area: bool = True) -> List[Dict[str, Any]]: ...
 
 
 class BotApplications(Protocol):

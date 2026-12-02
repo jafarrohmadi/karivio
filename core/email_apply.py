@@ -241,14 +241,7 @@ def draft_email_application(
             f"JOB POST TEXT:\n{raw_text[:2500]}\n\n"
             'Return ONLY valid JSON with keys: "to_email", "title", "company", "subject", "body".'
         )
-        raw_ai = call_gemini_api(
-            prompt=prompt,
-            api_key=api_key,
-            user_id=user_id,
-            max_tokens=700,
-            temperature=0.35,
-            response_mime_type="application/json",
-        )
+        raw_ai = call_gemini_api(api_key, prompt, max_output_tokens=700, timeout=20, user_id=user_id)
         if raw_ai:
             try:
                 cleaned = raw_ai.strip()

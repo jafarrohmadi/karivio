@@ -21,6 +21,8 @@ _STATUS = {
     e.InvalidCredentialsError: 401,
     e.EmailAlreadyRegisteredError: 409,
     e.RegistrationFailedError: 500,
+    e.ServiceFailureError: 500,
+    e.PayloadTooLargeError: 413,
 }
 
 

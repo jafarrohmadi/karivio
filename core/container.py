@@ -22,6 +22,20 @@ from application.usecases.bot.bot import (
     UpdateSafety,
     VerifyPortalTrial,
 )
+from application.usecases.forms.apply_assist import AutofillFromLink, DraftApplicationEmail, RecordEmailApplication
+from application.usecases.forms.cv import (
+    ActivateCvVariant,
+    DeleteCvVariant,
+    ExportCvPdf,
+    LatestCvPdf,
+    ListCvVariants,
+    QuickTailorPdf,
+    TailorCv,
+    UpsertCvVariant,
+)
+from application.usecases.forms.files import DownloadForm, FillExcelForm, FillSampleForm, ListForms
+from application.usecases.forms.interview import EvaluateInterviewAnswer, GenerateInterviewPrep
+from application.usecases.forms.jobs import DiscoverJobs, ScoreJobMatch
 from application.usecases.profile.import_cv import ImportCv
 from application.usecases.profile.profile import (
     DescribeActiveProfile,
@@ -52,8 +66,8 @@ from application.usecases.tracker.qa_bank import (
 )
 from core.authz import normalize_tier
 from core.auth import calculate_unique_code, generate_invoice_no, generate_session_token
-from core.database import db
-from core.deps import CONFIG_PATH, OUTPUT_DIR, _profile_store, add_log, bot_lock, bot_state, unlocked_vault_keys
+from core.database import BASE_DIR, db
+from core.deps import CONFIG_PATH, MAX_EXCEL_UPLOAD_BYTES, OUTPUT_DIR, UPLOAD_DIR, _profile_store, add_log, bot_lock, bot_state, unlocked_vault_keys
 from infrastructure.adapters.admin import SqlAdminPayments, SqlAdminUsers
 from infrastructure.adapters.auth import (
     CandidateProfileInitializer,
@@ -72,6 +86,21 @@ from infrastructure.adapters.bot import (
     SqlBotApplications,
     SqlPortalTrials,
     ThreadRunner,
+)
+from infrastructure.adapters.forms import (
+    AtsCvEngine,
+    AtsLinkAutofill,
+    ChromiumPdfRenderer,
+    ConfigOrEnvKeys,
+    DiskFormFiles,
+    ExcelBiodataFiller,
+    GmailEmailDrafter,
+    JsonCvVariants,
+    KeywordJobMatchEngine,
+    MiddlewareRateLimiter,
+    SqlGeneratedForms,
+    StarInterviewEngine,
+    StoredOrVaultedProfiles,
 )
 from infrastructure.adapters.profile import (
     AuthVaultCrypto,
@@ -324,3 +353,92 @@ def update_safety_usecase() -> UpdateSafety:
 
 def verify_portal_trial_usecase() -> VerifyPortalTrial:
     return VerifyPortalTrial(SqlPortalTrials(db.users))
+
+
+# ---- forms, CV, interview, jobs, apply assist -----------------------------------------------
+def _doc_profiles() -> StoredOrVaultedProfiles:
+    return StoredOrVaultedProfiles(db.profiles)
+
+
+def _form_files() -> DiskFormFiles:
+    return DiskFormFiles(UPLOAD_DIR, OUTPUT_DIR, BASE_DIR)
+
+
+def _generated_forms() -> SqlGeneratedForms:
+    return SqlGeneratedForms(db.generated_forms)
+
+
+def fill_excel_usecase() -> FillExcelForm:
+    return FillExcelForm(_doc_profiles(), ExcelBiodataFiller(), _form_files(), _generated_forms(), _activity(), MAX_EXCEL_UPLOAD_BYTES)
+
+
+def fill_sample_usecase() -> FillSampleForm:
+    return FillSampleForm(_doc_profiles(), ExcelBiodataFiller(), _form_files(), _generated_forms(), _activity())
+
+
+def list_forms_usecase() -> ListForms:
+    return ListForms(_generated_forms(), _form_files())
+
+
+def download_form_usecase() -> DownloadForm:
+    return DownloadForm(_generated_forms(), _form_files())
+
+
+def tailor_cv_usecase() -> TailorCv:
+    return TailorCv(_doc_profiles(), AtsCvEngine(), ConfigOrEnvKeys())
+
+
+def export_cv_pdf_usecase() -> ExportCvPdf:
+    return ExportCvPdf(_doc_profiles(), AtsCvEngine(), ChromiumPdfRenderer(), _form_files(), _generated_forms(), MiddlewareRateLimiter())
+
+
+def quick_tailor_usecase() -> QuickTailorPdf:
+    return QuickTailorPdf(_doc_profiles(), AtsCvEngine(), export_cv_pdf_usecase(), _form_files())
+
+
+def latest_cv_pdf_usecase() -> LatestCvPdf:
+    return LatestCvPdf(_generated_forms(), _form_files(), export_cv_pdf_usecase())
+
+
+def list_cv_variants_usecase() -> ListCvVariants:
+    return ListCvVariants(_doc_profiles(), JsonCvVariants())
+
+
+def upsert_cv_variant_usecase() -> UpsertCvVariant:
+    return UpsertCvVariant(_doc_profiles(), JsonCvVariants())
+
+
+def activate_cv_variant_usecase() -> ActivateCvVariant:
+    return ActivateCvVariant(_doc_profiles(), JsonCvVariants())
+
+
+def delete_cv_variant_usecase() -> DeleteCvVariant:
+    return DeleteCvVariant(JsonCvVariants())
+
+
+def interview_prep_usecase() -> GenerateInterviewPrep:
+    return GenerateInterviewPrep(_doc_profiles(), StarInterviewEngine(), ConfigOrEnvKeys())
+
+
+def evaluate_answer_usecase() -> EvaluateInterviewAnswer:
+    return EvaluateInterviewAnswer(_doc_profiles(), StarInterviewEngine(), ConfigOrEnvKeys())
+
+
+def score_job_match_usecase() -> ScoreJobMatch:
+    return ScoreJobMatch(_doc_profiles(), KeywordJobMatchEngine())
+
+
+def discover_jobs_usecase() -> DiscoverJobs:
+    return DiscoverJobs(_doc_profiles(), KeywordJobMatchEngine(), JobStreetFeed(), _applications())
+
+
+def autofill_link_usecase() -> AutofillFromLink:
+    return AutofillFromLink(_doc_profiles(), AtsLinkAutofill(), ConfigOrEnvKeys(), _applications(), _activity())
+
+
+def draft_email_usecase() -> DraftApplicationEmail:
+    return DraftApplicationEmail(_doc_profiles(), GmailEmailDrafter(), ConfigOrEnvKeys())
+
+
+def record_email_usecase() -> RecordEmailApplication:
+    return RecordEmailApplication(_applications(), _activity())

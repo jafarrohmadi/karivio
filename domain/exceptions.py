@@ -113,3 +113,16 @@ class PermissionDeniedError(DomainError):
 
 class ForbiddenPortalError(DomainError):
     """The portal account was already used for a trial on another Karivio account (HTTP 403)."""
+
+
+# ---- files and uploads --------------------------------------------------------------------------
+class UnsafeUrlError(DomainError):
+    """A URL is malformed or points to an internal / non-public target."""
+
+
+class PayloadTooLargeError(DomainError):
+    pass
+
+
+class ServiceFailureError(DomainError):
+    """An external engine (PDF renderer, spreadsheet filler) failed; mapped to HTTP 500 with a safe message."""

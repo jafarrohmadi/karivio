@@ -29,13 +29,13 @@ Kunci API, jam, dan generator ID dikirim sebagai parameter atau port.
 | Peran | Berkas |
 | :--- | :--- |
 | Entity | `domain/entities/payment.py` |
-| Aturan murni | `domain/billing.py`, `domain/auth.py`, `domain/tracker.py`, `domain/admin.py`, `domain/profile.py`, `domain/vault.py`, `domain/bot.py`, `domain/entitlements.py`, `domain/career_guard.py` |
+| Aturan murni | `domain/billing.py`, `domain/auth.py`, `domain/tracker.py`, `domain/admin.py`, `domain/profile.py`, `domain/vault.py`, `domain/bot.py`, `domain/entitlements.py`, `domain/forms.py`, `domain/jobs.py`, `domain/url_safety.py`, `domain/career_guard.py` |
 | Error domain | `domain/exceptions.py` |
 | Port | `application/interfaces/billing.py` |
 | Use case | `application/usecases/billing/{create_payment_order,list_payments,activate_trial}.py` |
 | Adapter | `infrastructure/adapters/billing.py` |
 | Wiring | `core/container.py` |
-| Controller | `routers/billing.py`, `routers/auth.py`, `routers/tracker.py`, `routers/admin.py`, `routers/profile.py`, `routers/bot.py` (cek admin bersama di `routers/dependencies.py`; status code lewat `routers/error_mapping.py`) |
+| Controller | `routers/billing.py`, `routers/auth.py`, `routers/tracker.py`, `routers/admin.py`, `routers/profile.py`, `routers/bot.py`, `routers/forms.py`, `routers/cv.py`, `routers/interview.py`, `routers/jobs.py`, `routers/apply_assist.py` (cek admin bersama di `routers/dependencies.py`; status code lewat `routers/error_mapping.py`) |
 | Tes | `tests/unit/billing/` (fake repository, tanpa DB) |
 
 ## Langkah memigrasi fitur berikutnya
@@ -62,4 +62,13 @@ Kunci API, jam, dan generator ID dikirim sebagai parameter atau port.
 | admin (overview, konfirmasi/tolak pembayaran, ubah tier) | selesai |
 | profile (profil, vault PIN, impor CV, AI settings) | selesai |
 | bot (start/stop, status, log, Karivio Shield, trial portal) | selesai |
-| forms_ai | belum, masih memakai `schemas` + `services` + `repositories` |
+| forms (isi Excel, unduhan), cv (tailor, PDF, varian), interview, jobs (skor, discover), apply_assist (link ATS, email) | selesai |
+
+Semua fitur sudah dimigrasi. Catatan pembagian peran folder lama:
+
+- `services/` kini hanya berisi implementasi mesin yang dipakai adapter (`hr_message`, `job_discovery.fetch_live_jobstreet_jobs`, `biodata_template`).
+  Aturan murninya (guard topik, SSRF, skor kecocokan) sudah ada di `domain/`.
+- `core/*.py` yang besar (`excel_filler`, `cv_tailor`, `interview_prep`, `link_autofill`, `email_apply`, `cv_parser`, `ai_drafter`, `multi_cv`)
+  adalah mesin infrastruktur. Controller dan use case mengaksesnya hanya lewat adapter di `infrastructure/adapters/`.
+- `core/authz.py` dan `core/deps.py` adalah pembungkus HTTP tipis di atas `domain/entitlements.py` dan `infrastructure/profile_vault.py`.
+- Perubahan yang belum dilakukan (opsional, mekanis): mengganti nama `routers/` jadi `handlers/` dan `repositories/` jadi `infrastructure/repositories/`.

@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from domain import jobs as dj
 from services import job_discovery as jd
 
 
@@ -19,7 +20,7 @@ from services import job_discovery as jd
     ("Medan", "Jakarta, Medan", True, True),
 ])
 def test_matches_area_filter(job_loc, target, strict, expected):
-    assert jd.matches_area_filter(job_loc, target, strict_area=strict) is expected
+    assert dj.matches_area_filter(job_loc, target, strict_area=strict) is expected
 
 
 # ---- scoring ---------------------------------------------------------------
@@ -30,7 +31,7 @@ def test_scoring_adds_platform_score_and_label_and_orders_by_recency():
         {"job_id": "1", "title": "Finance Staff", "listed_at": "2026-01-02"},
         {"job_id": "2", "title": "Tax Accounting Admin", "listed_at": "2026-01-03"},
     ]
-    ranked = jd.score_and_rank_jobs(jobs, corpus)
+    ranked = dj.score_and_rank_jobs(jobs, corpus)
     assert [j["job_id"] for j in ranked] == ["2", "1"]
     assert all(j["platform"] == "JobStreet" for j in ranked)
     assert all(58 <= j["match_score"] <= 96 for j in ranked)
@@ -42,25 +43,25 @@ def test_scoring_drops_weak_matches_when_stronger_ones_exist():
         {"job_id": "1", "title": "Finance Staff", "listed_at": "2026-01-02"},
         {"job_id": "2", "title": "Driver", "listed_at": "2026-01-03"},
     ]
-    ranked = jd.score_and_rank_jobs(jobs, "finance staff")
+    ranked = dj.score_and_rank_jobs(jobs, "finance staff")
     assert [j["job_id"] for j in ranked] == ["1"]
 
 
 def test_scoring_empty_input_returns_empty_list():
-    assert jd.score_and_rank_jobs([], "anything") == []
+    assert dj.score_and_rank_jobs([], "anything") == []
 
 
 # ---- fallback cards --------------------------------------------------------
 
 def test_fallback_cards_cover_three_portals_with_encoded_queries():
-    cards = jd.build_fallback_job_cards("Finance & Tax", "Jakarta Selatan", min_salary=5_000_000)
+    cards = dj.build_fallback_job_cards("Finance & Tax", "Jakarta Selatan", min_salary=5_000_000)
     assert [c["platform"] for c in cards] == ["JobStreet", "LinkedIn", "Glints"]
     assert "Finance%20%26%20Tax" in cards[0]["url"]
     assert "salaryrange=5000000-" in cards[0]["url"]
 
 
 def test_fallback_cards_omit_salary_filter_below_one_million():
-    cards = jd.build_fallback_job_cards("Finance", "Jakarta", min_salary=500_000)
+    cards = dj.build_fallback_job_cards("Finance", "Jakarta", min_salary=500_000)
     assert "salaryrange" not in cards[0]["url"]
 
 

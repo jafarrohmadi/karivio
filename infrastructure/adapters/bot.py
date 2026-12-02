@@ -83,8 +83,9 @@ class ThreadRunner:
 
 class JobStreetFeed:
     def fetch(self, keyword: str, location: str, blacklist: List[str], applied_pairs: Set[Tuple[str, str]],
-              applied_ids: Set[str], limit: int, min_salary: int) -> List[Dict[str, Any]]:
-        return fetch_live_jobstreet_jobs(keyword, location, blacklist, applied_pairs, applied_ids, limit=limit, min_salary=min_salary)
+              applied_ids: Set[str], limit: int, min_salary: int, strict_area: bool = True) -> List[Dict[str, Any]]:
+        return fetch_live_jobstreet_jobs(keyword, location, blacklist, applied_pairs, applied_ids, limit=limit,
+                                         min_salary=min_salary, strict_area=strict_area)
 
 
 class SqlBotApplications:

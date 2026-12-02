@@ -1,11 +1,9 @@
 """
-services/url_safety.py
+domain/url_safety.py
 OWASP A10 SSRF guard for user-supplied URLs. No HTTP framework dependencies.
 """
 
-
-class UnsafeUrlError(ValueError):
-    """Raised when a URL is malformed or points to an internal/non-public target."""
+from domain.exceptions import UnsafeUrlError
 
 
 def validate_public_http_url(raw_url: str) -> str:
