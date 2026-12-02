@@ -11,10 +11,11 @@ from core.authz import get_tier_policy, require_user
 from core.database import db
 from core.deps import get_current_user
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
+from schemas.billing import CreatePaymentRequest
 
 router = APIRouter(tags=["billing"])
 
-# Official Price Catalog (OWASP A04: Anti-Price Tampering)
+# Official Price Catalog (OWASP A04: Anti-Price Tampering — 49k / 99k / 149k)
 OFFICIAL_PRICES = {
     "Gold": 49000,
     "Paket Gold": 49000,
@@ -41,10 +42,10 @@ OFFICIAL_PRICES = {
 
 TIER_RANK_AND_PRICE = {
     "UNPAID": (0, 0, "Belum Aktif"),
-    "TRIAL": (0, 0, "Trial Gratis (1 Hari)"),
-    "STANDAR": (1, 49000, "Gold (Standar)"),
-    "PRO": (2, 99000, "Platinum (Pro AI)"),
-    "VIP": (3, 149000, "VIP (90/Hari)"),
+    "TRIAL": (0, 0, "Trial Gratis (7 Hari)"),
+    "STANDAR": (1, 49000, "Gold (Tailor AI + Copilot)"),
+    "PRO": (2, 99000, "Platinum (Full AI)"),
+    "VIP": (3, 149000, "VIP (Coaching + 90/Hari)"),
     "ADMIN": (4, 149000, "Admin"),
 }
 
@@ -57,11 +58,11 @@ def _plan_name_to_tier(plan_name: str) -> str:
     return "STANDAR"
 
 @router.post("/api/payments/create")
-def api_create_payment_order(payload: dict, request: Request):
+def api_create_payment_order(payload: CreatePaymentRequest, request: Request):
     user = require_user(get_current_user(request))
     user_id = user["id"]
-    user_name = user.get("full_name") or payload.get("name", "Kandidat")
-    user_email = user.get("email") or payload.get("email", "")
+    user_name = user.get("full_name") or payload.name or "Kandidat"
+    user_email = user.get("email") or payload.email
 
     # Anti-Invoice-Spam: maks 5 percobaan/10 menit & maks 3 invoice PENDING aktif per user
     check_endpoint_rate_limit(
@@ -71,7 +72,7 @@ def api_create_payment_order(payload: dict, request: Request):
         window_sec=600,
         message="Terlalu banyak pembuatan invoice dalam waktu singkat. Selesaikan invoice yang sudah ada atau coba lagi 10 menit lagi.",
     )
-    existing_payments = db.get_payments(user_id=user_id, limit=20)
+    existing_payments = db.payments.get_payments(user_id=user_id, limit=20)
     pending_count = sum(1 for p in existing_payments if str(p.get("status", "")).upper() == "PENDING")
     if pending_count >= 3:
         raise HTTPException(
@@ -79,7 +80,7 @@ def api_create_payment_order(payload: dict, request: Request):
             detail="Anda masih memiliki 3 invoice menunggu pembayaran. Selesaikan atau hubungi Admin untuk membatalkan invoice lama terlebih dahulu.",
         )
 
-    plan_name = payload.get("plan_name", "Platinum")
+    plan_name = payload.plan_name
     if plan_name not in OFFICIAL_PRICES:
         raise HTTPException(status_code=400, detail="Paket langganan tidak valid.")
 
@@ -137,7 +138,7 @@ Bukti transfer BCA saya lampirkan di bawah. Mohon bantuannya untuk aktivasi pake
         if is_upgrade
         else "Menunggu konfirmasi bukti transfer via WhatsApp"
     )
-    order = db.create_payment(
+    order = db.payments.create_payment(
         invoice_no=invoice_no,
         user_id=user_id,
         user_name=user_name,
@@ -155,7 +156,7 @@ Bukti transfer BCA saya lampirkan di bawah. Mohon bantuannya untuk aktivasi pake
     order["from_tier"] = current_tier
     order["to_tier"] = target_tier
 
-    db.log_activity(source="payment", event_type="ORDER_CREATED", message=f"Order Transfer Bank dibuat: {invoice_no} ({plan_name} - Rp {total_amount:,}) oleh {user_name}")
+    db.activity.log_activity(source="payment", event_type="ORDER_CREATED", message=f"Order Transfer Bank dibuat: {invoice_no} ({plan_name} - Rp {total_amount:,}) oleh {user_name}")
 
     return {
         "status": "success",
@@ -166,7 +167,7 @@ Bukti transfer BCA saya lampirkan di bawah. Mohon bantuannya untuk aktivasi pake
 @router.get("/api/payments/history")
 def api_get_payment_history(request: Request):
     user = require_user(get_current_user(request))
-    payments = db.get_payments(user_id=user["id"], limit=30)
+    payments = db.payments.get_payments(user_id=user["id"], limit=30)
     return {"status": "success", "payments": payments}
 
 
@@ -183,7 +184,9 @@ def api_activate_free_trial(request: Request):
         message="Batas aktivasi trial harian dari jaringan ini telah tercapai.",
     )
 
-    res = db.activate_user_trial(user["id"], days=1, whatsapp=user.get("whatsapp", ""))
+    is_referred = bool((user.get("referred_by") or "").strip())
+    trial_days = 10 if is_referred else 7
+    res = db.users.activate_user_trial(user["id"], days=trial_days, whatsapp=user.get("whatsapp", ""))
     if not res.get("ok"):
         raise HTTPException(
             status_code=400,
@@ -191,16 +194,18 @@ def api_activate_free_trial(request: Request):
         )
 
     expires_at = res["expires_at"]
-    db.log_activity(
+    db.activity.log_activity(
         source="payment",
         event_type="TRIAL_ACTIVATED",
-        message=f"Trial Gratis 1 Hari (5 lamaran) diaktifkan oleh {user.get('full_name') or user.get('email')}",
+        message=f"Trial Gratis {trial_days} Hari (3 lamaran/hari) diaktifkan oleh {user.get('full_name') or user.get('email')}",
     )
+    bonus_note = " (Bonus +3 Hari karena mendaftar lewat link Referral!)" if is_referred else ""
     return {
         "status": "success",
         "tier": "TRIAL",
-        "daily_quota": 5,
-        "portal_daily_caps": {"jobstreet": 3, "linkedin": 2, "glints": 2},
+        "trial_days": trial_days,
+        "daily_quota": 3,
+        "portal_daily_caps": {"jobstreet": 2, "linkedin": 2, "glints": 2},
         "expires_at": expires_at,
-        "message": "Trial Gratis 1 Hari (24 jam) aktif! Anda bisa mencoba hingga 5 lamaran (JobStreet 3 · LinkedIn 2 · Glints 2) tanpa kartu kredit.",
+        "message": f"Trial Gratis {trial_days} Hari aktif{bonus_note}! Anda bisa mencoba hingga 3 lamaran/hari (Mode Copilot Aman) tanpa kartu kredit.",
     }

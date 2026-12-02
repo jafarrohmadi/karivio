@@ -20,10 +20,11 @@ from typing import Dict, List, Optional, Any
 DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
 GEMINI_GLOBAL_DAILY_CAP = int(os.environ.get("GEMINI_GLOBAL_DAILY_CAP", "250"))
 GEMINI_TIER_DAILY_CAP = {
-    "FREE": 5,
-    "UNPAID": 5,
-    "STANDAR": 30,
-    "GOLD": 30,
+    "FREE": 0,
+    "UNPAID": 0,
+    "TRIAL": 0,
+    "STANDAR": 10,
+    "GOLD": 10,
     "PRO": 80,
     "PLATINUM": 80,
     "VIP": 150,
@@ -161,7 +162,7 @@ def generate_ai_draft_answer(question: str, options: Optional[List[str]] = None,
     try:
         import re as _re
         from core.database import db as _db
-        qa_items = _db.get_qa_list(user_id=user_id) if user_id else _db.get_qa_list(user_id="usr_demo")
+        qa_items = _db.qa.get_qa_list(user_id=user_id) if user_id else _db.qa.get_qa_list(user_id="usr_demo")
         _stopwords = {
             "apakah", "bagaimana", "berapa", "jelaskan", "ceritakan", "sebutkan", "mengapa", "kenapa",
             "kapan", "dimana", "siapa", "anda", "kamu", "saya", "yang", "dalam", "untuk", "dengan",

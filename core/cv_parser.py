@@ -10,7 +10,7 @@ import json
 import re
 import xml.etree.ElementTree as ET
 import zipfile
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 
 def extract_text_from_cv_bytes(data: bytes, filename: str) -> str:

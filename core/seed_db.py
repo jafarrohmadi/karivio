@@ -291,13 +291,13 @@ def seed_all(reset: bool = True):
 
     # 1. Seed Candidate Profile
     print("Seeding Candidate Profile (Alex Morgan)...")
-    db.save_candidate_profile("demo", DEMO_PROFILE)
-    db.save_candidate_profile("usr_demo", DEMO_PROFILE)
+    db.profiles.save_candidate_profile("demo", DEMO_PROFILE)
+    db.profiles.save_candidate_profile("usr_demo", DEMO_PROFILE)
 
     # 2. Seed QA Bank
     print("Seeding QA Bank...")
     for q in QA_SEED_DATA:
-        db.add_qa(question=q["question"], answer=q["answer"], category=q["category"])
+        db.qa.add_qa(question=q["question"], answer=q["answer"], category=q["category"])
 
     # 3. Seed Sample Applied Jobs
     print("Seeding sample applied jobs for demo user...")
@@ -329,15 +329,15 @@ def seed_all(reset: bool = True):
         ("bot", "SYSTEM", "Pemeriksaan kuota harian: 14 dari 30 lowongan terkirim (Aman)")
     ]
     for src, evt, msg in initial_logs:
-        db.log_activity(source=src, event_type=evt, message=msg)
+        db.activity.log_activity(source=src, event_type=evt, message=msg)
 
     # 6. Seed App Settings
     print("Seeding App Settings...")
-    db.set_setting("daily_quota", "30")
-    db.set_setting("safety_delay_min", "15")
-    db.set_setting("safety_delay_max", "45")
-    db.set_setting("ai_provider", "gemini")
-    db.set_setting("dry_run_default", "false")
+    db.app_settings.set_setting("daily_quota", "30")
+    db.app_settings.set_setting("safety_delay_min", "15")
+    db.app_settings.set_setting("safety_delay_max", "45")
+    db.app_settings.set_setting("ai_provider", "gemini")
+    db.app_settings.set_setting("dry_run_default", "false")
 
     # 7. Sync to profile_data.json and config.json for standalone CLI compatibility
     print("Synchronizing profile_data.json & config.json...")

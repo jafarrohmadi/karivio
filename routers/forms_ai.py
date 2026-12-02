@@ -28,92 +28,14 @@ from core.deps import (
     save_profile_data,
 )
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
-from routers.bot import fetch_live_jobstreet_jobs
+from services.biodata_template import ensure_sample_biodata_template
+from services.job_discovery import build_fallback_job_cards, fetch_live_jobstreet_jobs, score_and_rank_jobs
+from services.url_safety import UnsafeUrlError, validate_public_http_url
 
+from schemas.forms import AutofillLinkRequest, CvExportRequest, CvTailorRequest, DraftEmailRequest, InterviewEvaluateRequest, InterviewGenerateRequest, MatchScoreRequest, QuickTailorRequest, RecordEmailSentRequest
 router = APIRouter(tags=["forms-ai"])
 
 
-def _ensure_sample_biodata_template() -> str:
-    """Pastikan template contoh Formulir Biodata HRD tersedia permanen di static/templates/."""
-    tpl_dir = os.path.join(BASE_DIR, "static", "templates")
-    os.makedirs(tpl_dir, exist_ok=True)
-    tpl_path = os.path.join(tpl_dir, "Formulir_Biodata_Pelamar_Karivio.xlsx")
-    if os.path.exists(tpl_path):
-        return tpl_path
-
-    import openpyxl
-    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Formulir Biodata"
-    ws.column_dimensions["A"].width = 28
-    ws.column_dimensions["B"].width = 4
-    ws.column_dimensions["C"].width = 48
-
-    header_fill = PatternFill(start_color="5B4DFB", end_color="5B4DFB", fill_type="solid")
-    section_fill = PatternFill(start_color="EEF2FF", end_color="EEF2FF", fill_type="solid")
-    thin = Side(style="thin", color="CBD5E1")
-    cell_border = Border(left=thin, right=thin, top=thin, bottom=thin)
-
-    ws.merge_cells("A1:C1")
-    ws["A1"] = "FORMULIR BIODATA PELAMAR KERJA (STANDAR HRD)"
-    ws["A1"].font = Font(name="Calibri", size=13, bold=True, color="FFFFFF")
-    ws["A1"].fill = header_fill
-    ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
-    ws.row_dimensions[1].height = 28
-
-    rows = [
-        ("SECTION", "I. DATA PRIBADI / PERSONAL INFORMATION"),
-        ("Nama Lengkap", ""),
-        ("Posisi yang Dilamar", ""),
-        ("Alamat Email", ""),
-        ("No. HP / WhatsApp", ""),
-        ("Tempat, Tanggal Lahir", ""),
-        ("Jenis Kelamin", ""),
-        ("Status Pernikahan", ""),
-        ("Agama", ""),
-        ("Kewarganegaraan", ""),
-        ("Alamat Domisili Saat Ini", ""),
-        ("Kota / Kabupaten", ""),
-        ("Nomor KTP / NIK", ""),
-        ("LinkedIn / Portofolio", ""),
-        ("SECTION", "II. PENDIDIKAN & EKSPEKTASI KERJA"),
-        ("Pendidikan Terakhir", ""),
-        ("Universitas / Institusi", ""),
-        ("Jurusan / Program Studi", ""),
-        ("IPK / Nilai Akhir", ""),
-        ("Tahun Lulus", ""),
-        ("Pengalaman Kerja (Tahun)", ""),
-        ("Gaji yang Diharapkan", ""),
-        ("Ketersediaan Bergabung (Notice Period)", ""),
-        ("SECTION", "III. KEMAMPUAN & RINGKASAN PROFIL"),
-        ("Keahlian Utama / Skills", ""),
-        ("Bahasa yang Dikuasai", ""),
-        ("Ringkasan Profil Singkat", ""),
-    ]
-
-    r = 3
-    for label, val in rows:
-        if label == "SECTION":
-            ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=3)
-            c = ws.cell(r, 1, val)
-            c.font = Font(name="Calibri", size=11, bold=True, color="1E1B4B")
-            c.fill = section_fill
-            ws.row_dimensions[r].height = 22
-        else:
-            c1 = ws.cell(r, 1, label)
-            c2 = ws.cell(r, 2, ":")
-            c3 = ws.cell(r, 3, val)
-            c1.font = Font(name="Calibri", size=10, bold=True)
-            c2.alignment = Alignment(horizontal="center")
-            for c in (c1, c2, c3):
-                c.border = cell_border
-            ws.row_dimensions[r].height = 20
-        r += 1
-
-    wb.save(tpl_path)
-    return tpl_path
 
 
 @router.post("/api/forms/fill-excel")
@@ -164,7 +86,7 @@ async def api_fill_excel(request: Request, file: UploadFile = File(...)):
         matched_count, matched_details = fill_hr_biodata_excel(input_path, output_path, profile)
 
         # Simpan riwayat form di database
-        db.record_generated_form(
+        db.generated_forms.record_generated_form(
             original_filename=file.filename,
             output_filename=output_filename,
             file_path=output_path,
@@ -172,7 +94,7 @@ async def api_fill_excel(request: Request, file: UploadFile = File(...)):
             matched_details=matched_details,
             user_id=uid
         )
-        db.log_activity(source="excel", event_type="EXCEL_FILL", message=f"Formulir Excel '{file.filename}' berhasil diisi otomatis ({matched_count} kolom terisi).", user_id=uid)
+        db.activity.log_activity(source="excel", event_type="EXCEL_FILL", message=f"Formulir Excel '{file.filename}' berhasil diisi otomatis ({matched_count} kolom terisi).", user_id=uid)
 
         return {
             "status": "success",
@@ -198,7 +120,7 @@ async def api_fill_excel(request: Request, file: UploadFile = File(...)):
 @router.get("/api/forms/history")
 def api_get_forms_history(request: Request, limit: int = 25):
     user = require_user(get_current_user(request))
-    raw_forms = db.get_generated_forms(limit=limit * 2, user_id=user["id"])
+    raw_forms = db.generated_forms.get_generated_forms(limit=limit * 2, user_id=user["id"])
     forms = [f for f in raw_forms if f.get("file_path") and os.path.exists(f["file_path"])][:limit]
     return {"status": "success", "total": len(forms), "forms": forms}
 
@@ -206,7 +128,7 @@ def api_get_forms_history(request: Request, limit: int = 25):
 def api_fill_sample(request: Request):
     user = require_user(get_current_user(request))
     require_feature(user, "can_excel_fill", "Isi Biodata Excel HRD")
-    sample_path = _ensure_sample_biodata_template()
+    sample_path = ensure_sample_biodata_template(BASE_DIR)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     output_filename = f"Terisi_{timestamp}_Contoh_Biodata_Karivio.xlsx"
@@ -222,7 +144,7 @@ def api_fill_sample(request: Request):
 
         matched_count, matched_details = fill_hr_biodata_excel(sample_path, output_path, profile)
 
-        db.record_generated_form(
+        db.generated_forms.record_generated_form(
             original_filename="Formulir_Biodata_Pelamar_Karivio.xlsx",
             output_filename=output_filename,
             file_path=output_path,
@@ -230,7 +152,7 @@ def api_fill_sample(request: Request):
             matched_details=matched_details,
             user_id=uid
         )
-        db.log_activity(source="excel", event_type="EXCEL_FILL", message=f"Formulir sampel 'Formulir_Biodata_Pelamar_Karivio.xlsx' berhasil diisi otomatis ({matched_count} kolom).", user_id=uid)
+        db.activity.log_activity(source="excel", event_type="EXCEL_FILL", message=f"Formulir sampel 'Formulir_Biodata_Pelamar_Karivio.xlsx' berhasil diisi otomatis ({matched_count} kolom).", user_id=uid)
 
         return {
             "status": "success",
@@ -256,7 +178,7 @@ def api_download_form(filename: str, request: Request):
         raise HTTPException(status_code=400, detail="Nama berkas tidak valid.")
 
     # OWASP API1 (BOLA / Anti-IDOR): Pastikan berkas hanya bisa diunduh pemiliknya atau Admin
-    owner_uid = db.get_form_owner(safe_name)
+    owner_uid = db.generated_forms.get_form_owner(safe_name)
     is_admin = normalize_tier(user.get("tier")) == "ADMIN"
     if not is_admin and (not owner_uid or owner_uid != user["id"]):
         raise HTTPException(status_code=403, detail="Akses ditolak: Anda tidak memiliki izin untuk mengunduh berkas ini.")
@@ -276,7 +198,7 @@ def api_download_form(filename: str, request: Request):
 
 
 @router.post("/api/cv/tailor")
-def api_cv_tailor(payload: dict, request: Request):
+def api_cv_tailor(payload: CvTailorRequest, request: Request):
     """Menganalisis Job Description vs Profil Kandidat dan menghasilkan CV ATS yang disesuaikan."""
     import core.cv_tailor
     _maybe_reload(core.cv_tailor)
@@ -285,13 +207,13 @@ def api_cv_tailor(payload: dict, request: Request):
     user = require_user(get_current_user(request))
     policy = get_tier_policy(user)
     uid = user["id"]
-    profile = db.get_candidate_profile(uid) or get_profile_data(user=user)
+    profile = db.profiles.get_candidate_profile(uid) or get_profile_data(user=user)
 
-    job_title = (payload.get("job_title") or "").strip()
-    company = (payload.get("company") or "").strip()
-    job_description = (payload.get("job_description") or "").strip()
-    template = (payload.get("template") or "resume_com").strip().lower()
-    extra_keywords = payload.get("extra_keywords") or []
+    job_title = (payload.job_title or "").strip()
+    company = (payload.company or "").strip()
+    job_description = (payload.job_description or "").strip()
+    template = (payload.template or "resume_com").strip().lower()
+    extra_keywords = payload.extra_keywords or []
 
     cfg = get_config_data()
     gemini_key = (cfg.get("ai_settings", {}).get("gemini_api_key") or os.environ.get("GEMINI_API_KEY", "")) if policy.get("can_gemini_ai") else ""
@@ -314,7 +236,7 @@ def api_cv_tailor(payload: dict, request: Request):
 
 
 @router.post("/api/cv/export-pdf")
-def api_cv_export_pdf(payload: dict, request: Request):
+def api_cv_export_pdf(payload: CvExportRequest, request: Request):
     """Merender CV ATS ke berkas PDF A4 asli (teks dapat diseleksi & 100% ATS-friendly)."""
     import core.cv_tailor
     _maybe_reload(core.cv_tailor)
@@ -330,17 +252,17 @@ def api_cv_export_pdf(payload: dict, request: Request):
         window_sec=300,
         message="Batas ekspor PDF sementara tercapai (maks 10x per 5 menit). Mohon tunggu sebentar.",
     )
-    profile = db.get_candidate_profile(uid) or get_profile_data(user=user)
+    profile = db.profiles.get_candidate_profile(uid) or get_profile_data(user=user)
 
-    template = (payload.get("template") or "resume_com").strip().lower()
-    tailored = payload.get("tailored")
+    template = (payload.template or "resume_com").strip().lower()
+    tailored = payload.tailored
     if not tailored:
         res = analyze_and_tailor_cv(
             profile=profile,
-            job_title=(payload.get("job_title") or "").strip(),
-            company=(payload.get("company") or "").strip(),
-            job_description=(payload.get("job_description") or "").strip(),
-            extra_keywords=payload.get("extra_keywords") or [],
+            job_title=(payload.job_title or "").strip(),
+            company=(payload.company or "").strip(),
+            job_description=(payload.job_description or "").strip(),
+            extra_keywords=payload.extra_keywords or [],
         )
         tailored = res["tailored"]
 
@@ -369,7 +291,7 @@ def api_cv_export_pdf(payload: dict, request: Request):
 
     # Catat kepemilikan PDF di DB agar terlindungi Anti-IDOR pada /api/forms/download
     try:
-        db.record_generated_form(
+        db.generated_forms.record_generated_form(
             original_filename=f"CV_ATS_{template}.pdf",
             output_filename=pdf_filename,
             file_path=pdf_path,
@@ -388,7 +310,7 @@ def api_cv_export_pdf(payload: dict, request: Request):
 
 
 @router.post("/api/cv/quick-tailor-pdf")
-def api_cv_quick_tailor_pdf(payload: dict, request: Request):
+def api_cv_quick_tailor_pdf(payload: QuickTailorRequest, request: Request):
     """1-Klik Tailor CV + Render PDF ATS langsung dari Floating Widget Ekstensi Chrome/Firefox."""
     import base64 as _b64
     import core.cv_tailor
@@ -398,11 +320,11 @@ def api_cv_quick_tailor_pdf(payload: dict, request: Request):
     user = require_user(get_current_user(request))
     require_feature(user, "can_export_pdf", "1-Klik Tailor CV PDF")
     uid = user["id"]
-    profile = db.get_candidate_profile(uid) or get_profile_data(user=user)
+    profile = db.profiles.get_candidate_profile(uid) or get_profile_data(user=user)
 
-    job_title = (payload.get("job_title") or "").strip()
-    company = (payload.get("company") or "").strip()
-    job_description = (payload.get("job_description") or "").strip()
+    job_title = (payload.job_title or "").strip()
+    company = (payload.company or "").strip()
+    job_description = (payload.job_description or "").strip()
 
     analyzed = analyze_and_tailor_cv(
         profile=profile,
@@ -411,13 +333,13 @@ def api_cv_quick_tailor_pdf(payload: dict, request: Request):
         job_description=job_description,
     )
     export_res = api_cv_export_pdf(
-        {
-            "template": (payload.get("template") or "executive").strip().lower(),
-            "tailored": analyzed["tailored"],
-            "job_title": job_title,
-            "company": company,
-            "job_description": job_description,
-        },
+        CvExportRequest(
+            template=(payload.template or "executive").strip().lower(),
+            tailored=analyzed["tailored"],
+            job_title=job_title,
+            company=company,
+            job_description=job_description,
+        ),
         request,
     )
     pdf_path = os.path.join(OUTPUT_DIR, export_res["filename"])
@@ -441,7 +363,7 @@ def api_cv_latest_pdf(request: Request):
     """Mengembalikan berkas CV ATS PDF terbaru milik user (atau merender baru otomatis) untuk Auto-Upload Ekstensi Chrome."""
     user = require_user(get_current_user(request))
     uid = user["id"]
-    forms = db.get_generated_forms(limit=30, user_id=uid)
+    forms = db.generated_forms.get_generated_forms(limit=30, user_id=uid)
     for f in forms:
         fn = f.get("output_filename") or ""
         fp = f.get("file_path") or ""
@@ -449,7 +371,7 @@ def api_cv_latest_pdf(request: Request):
             return FileResponse(fp, filename=fn, media_type="application/pdf")
 
     # Belum ada PDF tersimpan -> render otomatis 1 CV ATS terbaru
-    res = api_cv_export_pdf({"template": "executive"}, request)
+    res = api_cv_export_pdf(CvExportRequest(template="executive"), request)
     pdf_path = os.path.join(OUTPUT_DIR, res["filename"])
     if not os.path.exists(pdf_path):
         raise HTTPException(status_code=500, detail="Gagal menyiapkan berkas CV PDF.")
@@ -457,7 +379,7 @@ def api_cv_latest_pdf(request: Request):
 
 
 @router.post("/api/interview/generate")
-def api_interview_generate(payload: dict, request: Request):
+def api_interview_generate(payload: InterviewGenerateRequest, request: Request):
     """Menghasilkan 8 pertanyaan interview spesifik lowongan beserta panduan jawaban Metode STAR."""
     import core.interview_prep
     _maybe_reload(core.interview_prep)
@@ -466,12 +388,12 @@ def api_interview_generate(payload: dict, request: Request):
     user = require_user(get_current_user(request))
     policy = require_feature(user, "can_interview_ai", "Latihan Interview AI (STAR)")
     uid = user["id"]
-    profile = db.get_candidate_profile(uid) or get_profile_data(user=user)
+    profile = db.profiles.get_candidate_profile(uid) or get_profile_data(user=user)
 
-    role = (payload.get("role") or payload.get("job_title") or "").strip()
-    company = (payload.get("company") or "").strip()
-    job_description = (payload.get("job_description") or "").strip()
-    interview_stage = (payload.get("interview_stage") or "HR & User").strip()
+    role = (payload.role or payload.job_title or "").strip()
+    company = (payload.company or "").strip()
+    job_description = (payload.job_description or "").strip()
+    interview_stage = (payload.interview_stage or "HR & User").strip()
 
     cfg = get_config_data()
     gemini_key = (cfg.get("ai_settings", {}).get("gemini_api_key") or os.environ.get("GEMINI_API_KEY", "")) if policy.get("can_gemini_ai") else ""
@@ -488,7 +410,7 @@ def api_interview_generate(payload: dict, request: Request):
 
 
 @router.post("/api/interview/evaluate")
-def api_interview_evaluate(payload: dict, request: Request):
+def api_interview_evaluate(payload: InterviewEvaluateRequest, request: Request):
     """Mengevaluasi jawaban latihan interview kandidat berdasarkan struktur STAR & memberikan saran perbaikan."""
     import core.interview_prep
     _maybe_reload(core.interview_prep)
@@ -497,12 +419,12 @@ def api_interview_evaluate(payload: dict, request: Request):
     user = require_user(get_current_user(request))
     policy = require_feature(user, "can_interview_ai", "Evaluasi Jawaban Interview AI")
     uid = user["id"]
-    profile = db.get_candidate_profile(uid) or get_profile_data(user=user)
+    profile = db.profiles.get_candidate_profile(uid) or get_profile_data(user=user)
 
-    question = (payload.get("question") or "").strip()
-    user_answer = (payload.get("user_answer") or "").strip()
-    role = (payload.get("role") or "").strip()
-    company = (payload.get("company") or "").strip()
+    question = (payload.question or "").strip()
+    user_answer = (payload.user_answer or "").strip()
+    role = (payload.role or "").strip()
+    company = (payload.company or "").strip()
 
     if not user_answer:
         raise HTTPException(status_code=400, detail="Jawaban latihan belum diisi.")
@@ -522,7 +444,7 @@ def api_interview_evaluate(payload: dict, request: Request):
 
 
 @router.post("/api/jobs/match-score")
-def api_jobs_match_score(payload: dict, request: Request):
+def api_jobs_match_score(payload: MatchScoreRequest, request: Request):
     """Menghitung Live Match Score & Keyword Gap untuk Ekstensi Chrome (JobStreet/LinkedIn/Glints/ATS)."""
     import core.cv_tailor
     _maybe_reload(core.cv_tailor)
@@ -530,11 +452,11 @@ def api_jobs_match_score(payload: dict, request: Request):
 
     user = require_user(get_current_user(request))
     uid = user["id"]
-    profile = db.get_candidate_profile(uid) or get_profile_data(user=user)
+    profile = db.profiles.get_candidate_profile(uid) or get_profile_data(user=user)
 
-    job_title = (payload.get("job_title") or payload.get("title") or "").strip()
-    company = (payload.get("company") or "").strip()
-    job_description = (payload.get("job_description") or payload.get("description") or "").strip()
+    job_title = (payload.job_title or payload.title or "").strip()
+    company = (payload.company or "").strip()
+    job_description = (payload.job_description or payload.description or "").strip()
 
     jd_keywords = extract_jd_keywords(job_description, job_title)
     corpus = _profile_corpus(profile)
@@ -596,7 +518,7 @@ def api_jobs_discover(request: Request, keyword: str = "", location: str = "", l
         raw_sal = _re.sub(r"[^0-9]", "", str(profile.get("expected_salary") or p.get("expected_salary") or ""))
         min_salary = int(raw_sal) if raw_sal else 0
 
-    raw_apps = db.get_applications(limit=500, user_id=uid)
+    raw_apps = db.applications.get_applications(limit=500, user_id=uid)
     existing_apps = raw_apps.get("jobs", raw_apps.get("applications", [])) if isinstance(raw_apps, dict) else (raw_apps if isinstance(raw_apps, list) else [])
     applied_ids = {str(a.get("job_id") or "").replace("js_", "") for a in existing_apps if isinstance(a, dict)}
     applied_pairs = {((a.get("title") or "").lower(), (a.get("company") or "").lower()) for a in existing_apps if isinstance(a, dict)}
@@ -604,67 +526,9 @@ def api_jobs_discover(request: Request, keyword: str = "", location: str = "", l
 
     live_jobs = fetch_live_jobstreet_jobs(kw, loc, blacklist_kws, applied_pairs, applied_ids, limit=lim, min_salary=min_salary, strict_area=strict_area)
 
-    corpus = _profile_corpus(profile)
-    scored_jobs = []
-    for j in live_jobs:
-        tokens = [w for w in j.get("title", "").lower().replace("&", " ").split() if len(w) >= 3]
-        hits = sum(1 for t in tokens if t in corpus)
-        sc = max(58, min(96, int(round(62 + (hits / max(1, len(tokens))) * 32))))
-        scored_jobs.append({
-            **j,
-            "platform": "JobStreet",
-            "match_score": sc,
-            "match_label": "Sangat Cocok" if sc >= 82 else ("Cocok" if sc >= 70 else "Cukup Cocok"),
-        })
-
-    # Urutkan terbaru dulu (listed_at DESC) di dalam masing-masing tier (80+ dulu, lalu 70+)
-    scored_jobs.sort(key=lambda x: (x.get("listed_at") or "", x.get("match_score", 0)), reverse=True)
-    tier_80 = [j for j in scored_jobs if j.get("match_score", 0) >= 80]
-    tier_70 = [j for j in scored_jobs if 70 <= j.get("match_score", 0) < 80]
-    if tier_80 or tier_70:
-        scored_jobs = tier_80 + tier_70
-
-    # Fallback helpful quick-apply cards if portal API is unreachable/offline
+    scored_jobs = score_and_rank_jobs(live_jobs, _profile_corpus(profile))
     if not scored_jobs:
-        import urllib.parse
-        q_kw = urllib.parse.quote(kw)
-        q_loc = urllib.parse.quote(loc)
-        scored_jobs = [
-            {
-                "job_id": f"disc_js_{abs(hash(kw)) % 10000}",
-                "title": f"{kw} — Lowongan Terbaru",
-                "company": "Portal Lowongan Indonesia",
-                "location": loc,
-                "salary_range": "Kompetitif",
-                "platform": "JobStreet",
-                "match_score": 88,
-                "match_label": "Sangat Cocok",
-                "url": f"https://id.jobstreet.com/id/jobs?keywords={q_kw}&where={q_loc}&sortmode=ListedDate" + (f"&salaryrange={min_salary}-&salarytype=monthly" if min_salary >= 1_000_000 else ""),
-            },
-            {
-                "job_id": f"disc_li_{abs(hash(kw + loc)) % 10000}",
-                "title": f"{kw} (Easy Apply)",
-                "company": "Jaringan Perusahaan Profesional",
-                "location": loc,
-                "salary_range": "Sesuai Pengalaman",
-                "platform": "LinkedIn",
-                "match_score": 85,
-                "match_label": "Sangat Cocok",
-                "url": f"https://www.linkedin.com/jobs/search/?keywords={q_kw}&location={q_loc}",
-            },
-            {
-                "job_id": f"disc_gl_{abs(hash(loc + kw)) % 10000}",
-                "title": f"{kw} — Karir Startup & Korporasi",
-                "company": "Lowongan Aktif",
-                "location": loc,
-                "salary_range": "Negosiabel",
-                "platform": "Glints",
-                "match_score": 82,
-                "match_label": "Sangat Cocok",
-                "url": f"https://glints.com/id/opportunities/jobs/explore?keyword={q_kw}",
-            },
-        ]
-
+        scored_jobs = build_fallback_job_cards(kw, loc, min_salary)
     full_name = p.get("full_name") or (user.get("full_name") if user else "Kandidat")
     exp_sal = str(profile.get("expected_salary") or p.get("expected_salary") or "Sesuai standar perusahaan").strip()
     summary = (profile.get("summary") or p.get("about") or f"Profesional berpengalaman di bidang {kw}.").strip()
@@ -696,7 +560,7 @@ def api_list_cv_variants(request: Request):
     user = require_user(get_current_user(request))
     policy = get_tier_policy(user)
     uid = user["id"]
-    profile = db.get_candidate_profile(uid) or get_profile_data(user=user)
+    profile = db.profiles.get_candidate_profile(uid) or get_profile_data(user=user)
     return {"status": "ok", "max_variants": policy["max_cv_variants"], **list_cv_variants(uid, profile)}
 
 
@@ -710,7 +574,7 @@ def api_upsert_cv_variant(payload: dict, request: Request):
     user = require_user(get_current_user(request))
     policy = get_tier_policy(user)
     uid = user["id"]
-    profile = db.get_candidate_profile(uid) or get_profile_data(user=user)
+    profile = db.profiles.get_candidate_profile(uid) or get_profile_data(user=user)
     try:
         res = upsert_cv_variant(uid, payload, profile, max_variants=int(policy["max_cv_variants"]))
         return {"status": "ok", "max_variants": policy["max_cv_variants"], **res}
@@ -771,47 +635,29 @@ def api_delete_cv_variant(variant_id: str, request: Request):
 
 
 def _validate_public_http_url(raw_url: str) -> str:
-    """OWASP A10 (SSRF Guard): Tolak skema non-HTTP(S) & IP internal/loopback/metadata."""
-    import ipaddress
-    import socket
-    from urllib.parse import urlparse
-
-    parsed = urlparse((raw_url or "").strip())
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise HTTPException(status_code=400, detail="URL harus diawali http:// atau https:// yang valid.")
-    host = parsed.hostname.strip().lower()
-    if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local") or host.endswith(".internal"):
-        raise HTTPException(status_code=400, detail="URL jaringan internal tidak diizinkan.")
     try:
-        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
-        for info in infos:
-            ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-                raise HTTPException(status_code=400, detail="Alamat IP target internal tidak diizinkan.")
-    except HTTPException:
-        raise
-    except Exception:
-        pass
-    return raw_url.strip()
+        return validate_public_http_url(raw_url)
+    except UnsafeUrlError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 @router.post("/api/links/autofill")
-def api_autofill_job_link(payload: dict, request: Request):
+def api_autofill_job_link(payload: AutofillLinkRequest, request: Request):
     from core.link_autofill import autofill_from_job_link
 
     user = require_user(get_current_user(request))
     require_feature(user, "can_link_autofill", "Isi Lamaran via Link ATS")
     uid = user["id"]
 
-    url = (payload.get("url") or "").strip()
+    url = (payload.url or "").strip()
     if not url:
         raise HTTPException(status_code=400, detail="Tautan (URL) lowongan wajib diisi.")
     url = _validate_public_http_url(url)
 
-    custom_title = (payload.get("title") or "").strip()
-    custom_company = (payload.get("company") or "").strip()
-    custom_location = (payload.get("location") or "").strip()
-    record_to_crm = bool(payload.get("record_to_crm", True))
-    initial_status = (payload.get("status") or "APPLIED").strip().upper()
+    custom_title = (payload.title or "").strip()
+    custom_company = (payload.company or "").strip()
+    custom_location = (payload.location or "").strip()
+    record_to_crm = bool(payload.record_to_crm)
+    initial_status = (payload.status or "APPLIED").strip().upper()
 
     vkey = get_active_vault_key(user, request)
     profile = get_profile_data(user=user, vault_key=vkey)
@@ -840,7 +686,7 @@ def api_autofill_job_link(payload: dict, request: Request):
     job_id = f"link-{int(time.time() * 1000)}"
 
     if record_to_crm:
-        db.record_application(
+        db.applications.record_application(
             job_id=job_id,
             platform=meta["platform"],
             title=meta["title"],
@@ -852,7 +698,7 @@ def api_autofill_job_link(payload: dict, request: Request):
             salary_range=meta.get("salary_range", "Rp 9.500.000 - Rp 12.500.000"),
             user_id=uid
         )
-        db.log_activity(
+        db.activity.log_activity(
             source="link_autofill",
             event_type="LINK_AUTOFILL",
             message=f"Formulir tautan {meta['ats_name']} ({meta['title']} - {meta['company']}) berhasil diisi ({result['filled_count']} field) & dicatat ke Tracker ({initial_status}).",
@@ -868,3 +714,76 @@ def api_autofill_job_link(payload: dict, request: Request):
         "filled_fields": result["filled_fields"],
         "cover_letter": result["cover_letter"]
     }
+
+
+@router.post("/api/email/draft-apply")
+def api_draft_email_apply(payload: DraftEmailRequest, request: Request):
+    """Susun draft email lamaran HRD (Gmail Compose) dari teks loker WA/Telegram/IG."""
+    from core.email_apply import draft_email_application
+
+    user = require_user(get_current_user(request))
+    require_feature(user, "can_link_autofill", "AI Email Apply (Gmail)")
+    uid = user["id"]
+    policy = get_tier_policy(user)
+
+    vkey = get_active_vault_key(user, request)
+    profile = get_profile_data(user=user, vault_key=vkey)
+    if profile.get("vault_security", {}).get("locked"):
+        raise HTTPException(
+            status_code=423,
+            detail="VAULT_LOCKED: Brankas data pribadi Anda sedang terkunci. Masukkan PIN Pengaman terlebih dahulu sebelum menyusun draft email lamaran.",
+        )
+
+    cfg = get_config_data()
+    gemini_key = cfg.get("ai_settings", {}).get("gemini_api_key") or os.environ.get("GEMINI_API_KEY", "")
+
+    try:
+        draft = draft_email_application(
+            job_text=payload.job_text or "",
+            profile=profile,
+            custom_to_email=payload.to_email or "",
+            custom_title=payload.title or "",
+            custom_company=payload.company or "",
+            language=payload.language or "auto",
+            api_key=gemini_key,
+            user_id=uid,
+            use_gemini=bool(policy.get("can_gemini_ai", False)),
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+    return {"status": "success", "draft": draft}
+
+
+@router.post("/api/email/record-sent")
+def api_record_email_apply_sent(payload: RecordEmailSentRequest, request: Request):
+    """Catat lamaran email HRD (Gmail) ke Kanban CRM setelah user klik Kirim."""
+    user = require_user(get_current_user(request))
+    uid = user["id"]
+
+    to_email = (payload.to_email or "").strip()
+    title = (payload.title or "Staff / Specialist").strip()
+    company = (payload.company or "Perusahaan Tujuan").strip()
+    subject = (payload.subject or "").strip()
+    location = (payload.location or "Indonesia").strip()
+
+    job_id = f"email-{int(time.time() * 1000)}"
+    db.applications.record_application(
+        job_id=job_id,
+        platform="Email HRD",
+        title=title,
+        company=company,
+        location=location,
+        url=f"mailto:{to_email}" if to_email else "",
+        status="APPLIED",
+        notes=f"AI Email Apply (Gmail) ke {to_email or 'HRD'} • Subjek: {subject[:80]}",
+        salary_range="-",
+        user_id=uid,
+    )
+    db.activity.log_activity(
+        source="email_apply",
+        event_type="EMAIL_APPLY",
+        message=f"Lamaran Email HRD ({title} - {company}) ke {to_email or 'HRD'} dicatat ke Kanban CRM.",
+        user_id=uid,
+    )
+    return {"status": "success", "job_id": job_id, "message": f"Lamaran email ke {company} berhasil dicatat ke Kanban CRM!"}

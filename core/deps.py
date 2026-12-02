@@ -94,7 +94,7 @@ def add_log(msg: str, source: str = "bot", event_type: str = "SYSTEM", user_id: 
             bot_state["logs"].pop(0)
     # Log to SQLite DB
     try:
-        db.log_activity(source=source, event_type=event_type, message=msg, user_id=active_uid)
+        db.activity.log_activity(source=source, event_type=event_type, message=msg, user_id=active_uid)
     except Exception:
         pass
 
@@ -104,7 +104,12 @@ def add_log(msg: str, source: str = "bot", event_type: str = "SYSTEM", user_id: 
 
 # In-memory map of unlocked vault passkeys per user_id (never persisted to disk/DB!)
 unlocked_vault_keys: Dict[str, str] = {}
-SENSITIVE_PI_KEYS = ("ktp_number", "nik", "phone", "address", "ktp_address", "birth_date", "birth_place", "blood_type", "driving_license", "sim")
+SENSITIVE_PI_KEYS = (
+    "ktp_number", "nik", "phone", "email", "whatsapp",
+    "address", "ktp_address", "birth_date", "birth_place",
+    "blood_type", "driving_license", "sim", "npwp",
+    "bank_account", "emergency_contact",
+)
 
 def get_active_vault_key(user: Optional[dict] = None, request: Optional[Request] = None) -> Optional[str]:
     if request:
@@ -124,11 +129,11 @@ def is_profile_vault_encrypted(cand: Optional[dict]) -> bool:
         return True
     return False
 
-def get_profile_data(user: Optional[dict] = None, vault_key: Optional[str] = None) -> dict:
+def get_profile_data(user: Optional[dict] = None, vault_key: Optional[str] = None, _allow_unencrypted_init: bool = False) -> dict:
     cand_id = user["id"] if user and user.get("id") else "demo"
-    cand = db.get_candidate_profile(cand_id)
+    cand = db.profiles.get_candidate_profile(cand_id)
     if not cand and user and user.get("id"):
-        # Inisialisasi profil kandidat baru (bersih dan terisolasi, bukan data demo)
+        # Inisialisasi profil kandidat baru (tanpa menyimpan PII plaintext sebelum PIN dibuat)
         p_name = user.get("full_name", "Kandidat").strip()
         parts = p_name.split()
         first_name = parts[0] if parts else "Kandidat"
@@ -138,8 +143,8 @@ def get_profile_data(user: Optional[dict] = None, vault_key: Optional[str] = Non
             "last_name": last_name,
             "full_name": p_name,
             "headline": user.get("headline", ""),
-            "email": user.get("email", ""),
-            "phone": user.get("whatsapp", ""),
+            "email": "",
+            "phone": "",
             "city": "Jakarta",
             "country": "Indonesia",
             "about": "",
@@ -149,8 +154,8 @@ def get_profile_data(user: Optional[dict] = None, vault_key: Optional[str] = Non
             "target_keywords": [],
             "expected_salary": "8000000"
         }
-        db.save_candidate_profile(user["id"], new_prof)
-        cand = db.get_candidate_profile(user["id"])
+        db.profiles.save_candidate_profile(user["id"], new_prof)
+        cand = db.profiles.get_candidate_profile(user["id"])
 
     if cand:
         def_name = user.get("full_name") if user else "Kandidat"
@@ -171,8 +176,11 @@ def get_profile_data(user: Optional[dict] = None, vault_key: Optional[str] = Non
                         vault_unlocked = True
                 except Exception:
                     pass
+        elif _allow_unencrypted_init:
+            # Internal-only path used strictly when migrating legacy unencrypted row during first PIN setup
+            vault_unlocked = True
 
-        raw_phone = cand.get("phone", user.get("whatsapp", "") if user else "") or merged_pi.get("phone", "")
+        raw_phone = cand.get("phone", user.get("whatsapp", "") if (user and _allow_unencrypted_init) else "") or merged_pi.get("phone", "")
         if str(raw_phone).startswith(VAULT_PREFIX):
             dec_p = decrypt_vault_payload(str(raw_phone), active_key) if active_key else None
             if dec_p is not None:
@@ -181,35 +189,50 @@ def get_profile_data(user: Optional[dict] = None, vault_key: Optional[str] = Non
             else:
                 raw_phone = mask_sensitive_value("", "phone")
 
+        raw_email = cand.get("email", user.get("email", "") if (user and _allow_unencrypted_init) else "") or merged_pi.get("email", "")
+        if str(raw_email).startswith(VAULT_PREFIX):
+            dec_e = decrypt_vault_payload(str(raw_email), active_key) if active_key else None
+            if dec_e is not None:
+                raw_email = dec_e
+                vault_unlocked = True
+            else:
+                raw_email = mask_sensitive_value("", "generic")
+
+        is_locked = not vault_unlocked
         merged_pi.update({
             "first_name": cand.get("first_name", "") or merged_pi.get("first_name", ""),
             "last_name": cand.get("last_name", "") or merged_pi.get("last_name", ""),
             "full_name": cand.get("full_name", def_name) or merged_pi.get("full_name", def_name),
             "headline": cand.get("headline", "") or merged_pi.get("headline", ""),
-            "email": cand.get("email", user.get("email", "") if user else "") or merged_pi.get("email", ""),
-            "phone": raw_phone if (not vault_enabled or vault_unlocked) else merged_pi.get("phone", mask_sensitive_value("", "phone")),
+            "email": raw_email if not is_locked else mask_sensitive_value("", "generic"),
+            "phone": raw_phone if not is_locked else mask_sensitive_value("", "phone"),
             "city": cand.get("city", "Jakarta") or merged_pi.get("city", "Jakarta"),
             "country": cand.get("country", "Indonesia") or merged_pi.get("country", "Indonesia"),
             "about": cand.get("about", "") or merged_pi.get("about", ""),
         })
 
-        # Jika brankas aktif tapi masih terkunci (belum di-decode), tampilkan indikator terkunci pada field sensitif
-        if vault_enabled and not vault_unlocked:
+        # Mandatory Zero-Knowledge PII Guard (UU PDP):
+        # SEBELUM user input PIN pengaman, seluruh field PII WAJIB tersensor (tidak pernah tampil)
+        if is_locked:
             for sk in SENSITIVE_PI_KEYS:
-                merged_pi[sk] = mask_sensitive_value("", "ktp" if sk in ("ktp_number", "nik") else ("phone" if sk == "phone" else "generic"))
+                merged_pi[sk] = mask_sensitive_value(
+                    "",
+                    "ktp" if sk in ("ktp_number", "nik") else ("phone" if sk in ("phone", "whatsapp") else "generic"),
+                )
 
         return {
             "personal_info": merged_pi,
-            "education": cand.get("education", []),
-            "experiences": cand.get("experiences", []),
+            "education": cand.get("education", []) if not is_locked else [],
+            "experiences": cand.get("experiences", []) if not is_locked else [],
             "skills": cand.get("skills", []),
             "target_keywords": cand.get("target_keywords", []),
             "blacklist_keywords": extra_pi.get("blacklist_keywords", []),
             "expected_salary": cand.get("expected_salary", "8000000"),
             "vault_security": {
                 "enabled": vault_enabled,
-                "locked": bool(vault_enabled and not vault_unlocked),
-                "unlocked": bool(vault_enabled and vault_unlocked)
+                "needs_setup": not vault_enabled,
+                "locked": is_locked,
+                "unlocked": bool(vault_unlocked),
             }
         }
 
@@ -221,7 +244,7 @@ def get_profile_data(user: Optional[dict] = None, vault_key: Optional[str] = Non
 def save_profile_data(data: dict, user: Optional[dict] = None, vault_key: Optional[str] = None):
     cand_id = user["id"] if user and user.get("id") else "demo"
     active_key = vault_key if vault_key is not None else unlocked_vault_keys.get(cand_id)
-    existing_cand = db.get_candidate_profile(cand_id)
+    existing_cand = db.profiles.get_candidate_profile(cand_id)
     existing_extra = (existing_cand.get("personal_info_extra") if (existing_cand and isinstance(existing_cand.get("personal_info_extra"), dict)) else {}) or {}
     was_vault_encrypted = is_profile_vault_encrypted(existing_cand)
 
@@ -257,6 +280,8 @@ def save_profile_data(data: dict, user: Optional[dict] = None, vault_key: Option
         p_info["_vault_enabled"] = True
         if secret_pi.get("phone"):
             p_info["phone"] = encrypt_vault_payload(str(secret_pi["phone"]), active_key)
+        if secret_pi.get("email"):
+            p_info["email"] = encrypt_vault_payload(str(secret_pi["email"]), active_key)
         to_save["personal_info"] = p_info
     elif was_vault_encrypted:
         # Brankas sedang terkunci (locked): JANGAN timpa _vault_blob dengan teks '🔒 [Terkunci]'!
@@ -265,16 +290,31 @@ def save_profile_data(data: dict, user: Optional[dict] = None, vault_key: Option
         for sk in SENSITIVE_PI_KEYS:
             val = str(p_info.get(sk, "")).strip()
             if not val or val.startswith("🔒") or "•" in val:
-                p_info[sk] = existing_extra.get(sk, mask_sensitive_value("", "ktp" if sk in ("ktp_number", "nik") else ("phone" if sk == "phone" else "generic")))
+                p_info[sk] = existing_extra.get(sk, mask_sensitive_value("", "ktp" if sk in ("ktp_number", "nik") else ("phone" if sk in ("phone", "whatsapp") else "generic")))
         if existing_cand and str(existing_cand.get("phone", "")).startswith(VAULT_PREFIX):
             p_info["phone"] = existing_cand["phone"]
+        if existing_cand and str(existing_cand.get("email", "")).startswith(VAULT_PREFIX):
+            p_info["email"] = existing_cand["email"]
         to_save["personal_info"] = p_info
+    else:
+        # Mandatory Zero-Knowledge PII Policy: tolak penyimpanan PII plaintext ke DB tanpa PIN pengaman!
+        has_raw_pii = any(
+            str(p_info.get(sk, "")).strip()
+            and not str(p_info.get(sk, "")).strip().startswith("🔒")
+            and "•" not in str(p_info.get(sk, ""))
+            for sk in SENSITIVE_PI_KEYS
+        )
+        if has_raw_pii:
+            raise HTTPException(
+                status_code=423,
+                detail="🔒 Wajib buat / masukkan PIN Pengaman Data (Brankas UU PDP) terlebih dahulu sebelum menyimpan data pribadi Anda ke database.",
+            )
 
     # Simpan ke DB terlebih dahulu
-    db.save_candidate_profile(cand_id, to_save)
+    db.profiles.save_candidate_profile(cand_id, to_save)
     if cand_id in ("demo", "usr_demo"):
         other_id = "demo" if cand_id == "usr_demo" else "usr_demo"
-        db.save_candidate_profile(other_id, to_save)
+        db.profiles.save_candidate_profile(other_id, to_save)
 
     # Sinkronisasi ke profile_data.json dan config.json HANYA untuk akun demo
     if cand_id in ("demo", "usr_demo"):
@@ -316,7 +356,7 @@ def get_current_user(request: Request) -> Optional[dict]:
         if auth_hdr.startswith("Bearer "):
             token = auth_hdr[7:].strip()
     if token:
-        user = db.get_session_user(token)
+        user = db.sessions.get_session_user(token)
         if user:
             return user
     return None

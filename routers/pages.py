@@ -21,14 +21,24 @@ router = APIRouter(tags=["pages"])
 
 @router.get("/login", response_class=HTMLResponse)
 def serve_login(request: Request):
-    import importlib
     import core.auth_pages
     _maybe_reload(core.auth_pages)
     from core.auth_pages import render_login_page
     user = get_current_user(request)
     if user:
         return RedirectResponse(url="/app", status_code=303)
-    return HTMLResponse(content=render_login_page())
+    return HTMLResponse(content=render_login_page(lang="id"))
+
+
+@router.get("/en/login", response_class=HTMLResponse)
+def serve_login_en(request: Request):
+    import core.auth_pages
+    _maybe_reload(core.auth_pages)
+    from core.auth_pages import render_login_page
+    user = get_current_user(request)
+    if user:
+        return RedirectResponse(url="/app?lang=en", status_code=303)
+    return HTMLResponse(content=render_login_page(lang="en"))
 
 @router.get("/register", response_class=HTMLResponse)
 def serve_register(request: Request):
@@ -69,14 +79,13 @@ def serve_logout(request: Request):
         unlocked_vault_keys.pop(user["id"], None)
     token = request.cookies.get("karivio_session")
     if token:
-        db.delete_session(token)
+        db.sessions.delete_session(token)
     res = RedirectResponse(url="/login", status_code=303)
     res.delete_cookie(key="karivio_session")
     return res
 
 @router.get("/pricing", response_class=HTMLResponse)
 def serve_pricing(request: Request, lang: str = "id"):
-    import importlib
     import core.auth_pages
     _maybe_reload(core.auth_pages)
     from core.auth_pages import render_pricing_page
@@ -90,7 +99,6 @@ def serve_pricing_en(request: Request):
 @router.get("/privacy", response_class=HTMLResponse)
 @router.get("/kebijakan-privasi", response_class=HTMLResponse)
 def serve_privacy_policy(lang: str = "id"):
-    import importlib
     import core.legal_pages
     _maybe_reload(core.legal_pages)
     from core.legal_pages import render_privacy_policy_page
@@ -103,7 +111,6 @@ def serve_privacy_policy_en():
 @router.get("/terms", response_class=HTMLResponse)
 @router.get("/ketentuan-layanan", response_class=HTMLResponse)
 def serve_terms_of_service(lang: str = "id"):
-    import importlib
     import core.legal_pages
     _maybe_reload(core.legal_pages)
     from core.legal_pages import render_terms_of_service_page
@@ -116,7 +123,6 @@ def serve_terms_of_service_en():
 @router.get("/blog", response_class=HTMLResponse)
 @router.get("/panduan", response_class=HTMLResponse)
 def serve_blog_index():
-    import importlib
     import core.blog_pages
     _maybe_reload(core.blog_pages)
     from core.blog_pages import render_blog_index_page
@@ -124,7 +130,6 @@ def serve_blog_index():
 
 @router.get("/blog/{slug}", response_class=HTMLResponse)
 def serve_blog_post(slug: str):
-    import importlib
     import core.blog_pages
     _maybe_reload(core.blog_pages)
     from core.blog_pages import get_article_by_slug, render_blog_detail_page, ARTICLES
@@ -214,7 +219,6 @@ def serve_firefox_extension_download():
 
 @router.get("/", response_class=HTMLResponse)
 def serve_home(request: Request, view: Optional[str] = None, lang: str = "id"):
-    import importlib
     import core.landing_page
     import core.dashboard_page
     _maybe_reload(core.landing_page)
@@ -235,7 +239,6 @@ def serve_home_en(request: Request, view: Optional[str] = None):
 @router.get("/app", response_class=HTMLResponse)
 @router.get("/dashboard", response_class=HTMLResponse)
 def serve_app_view(request: Request):
-    import importlib
     import core.dashboard_page
     _maybe_reload(core.dashboard_page)
     from core.dashboard_page import get_dashboard_html

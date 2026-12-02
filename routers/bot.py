@@ -4,11 +4,9 @@ routers/bot.py
 Autopilot worker lifecycle, safety throttle settings, and live activity logs.
 """
 
-import json
 import re
 import threading
 from datetime import datetime
-from typing import Dict, List
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -22,118 +20,15 @@ from core.deps import (
     get_profile_data,
 )
 
+from services.job_discovery import fetch_live_jobstreet_jobs
+
+from schemas.bot import PortalTrialRequest, SafetyUpdateRequest, StartBotRequest
 router = APIRouter(tags=["bot"])
 
 
 def _parse_salary_int(raw) -> int:
     digits = re.sub(r"[^0-9]", "", str(raw or ""))
     return int(digits) if digits else 0
-
-
-_AREA_ALIASES = {
-    "jakarta raya": ("jakarta", "jakpus", "jaksel", "jakbar", "jakut", "jaktim", "tangerang", "bekasi", "depok", "bogor", "bsd", "karawaci", "cikarang", "jabodetabek", "remote", "wfh"),
-    "jabodetabek": ("jakarta", "jakpus", "jaksel", "jakbar", "jakut", "jaktim", "tangerang", "bekasi", "depok", "bogor", "bsd", "karawaci", "cikarang", "remote", "wfh"),
-    "jakarta selatan": ("jakarta selatan", "south jakarta", "jaksel", "scbd", "kuningan", "kemang", "tb simatupang", "senayan", "tebet", "pancoran", "cilandak", "setiabudi", "kebayoran"),
-    "jakarta pusat": ("jakarta pusat", "central jakarta", "jakpus", "thamrin", "sudirman", "menteng", "tanah abang", "gambir", "kemayoran", "senen"),
-    "jakarta barat": ("jakarta barat", "west jakarta", "jakbar", "grogol", "kebon jeruk", "puri indah", "kembangan", "slipi", "cengkareng"),
-    "jakarta utara": ("jakarta utara", "north jakarta", "jakut", "kelapa gading", "sunter", "pik", "pantai indah kapuk", "pluit", "penjaringan"),
-    "jakarta timur": ("jakarta timur", "east jakarta", "jaktim", "pulogadung", "cakung", "rawamangun", "kramat jati", "cawang"),
-    "tangerang": ("tangerang", "tangsel", "bsd", "serpong", "karawaci", "alam sutera", "gading serpong", "bintaro", "cikupa"),
-    "bekasi": ("bekasi", "cikarang", "tambun", "cibitung", "karawang"),
-    "depok": ("depok", "margonda", "cinere", "sawangan", "cibubur"),
-    "bandung": ("bandung", "cimahi", "sumedang", "jatinangor"),
-    "surabaya": ("surabaya", "sidoarjo", "gresik"),
-    "yogyakarta": ("yogyakarta", "jogja", "sleman", "bantul"),
-    "jogja": ("yogyakarta", "jogja", "sleman", "bantul"),
-    "semarang": ("semarang", "ungaran", "kendal"),
-    "remote": ("remote", "wfh", "work from home", "kerja dari rumah", "jarak jauh"),
-}
-
-
-def _matches_area_filter(job_location: str, target_area: str, strict_area: bool = True) -> bool:
-    if not strict_area:
-        return True
-    loc = (job_location or "").strip().lower()
-    target = (target_area or "").strip().lower()
-    if not loc or not target or target in ("indonesia", "semua", "all"):
-        return True
-    for area in [a.strip() for a in target.split(",") if a.strip()]:
-        if area in loc:
-            return True
-        aliases = _AREA_ALIASES.get(area)
-        if aliases and any(a in loc for a in aliases):
-            return True
-        if area == "jakarta" and any(k in loc for k in ("jakarta", "dki", "jaksel", "jakpus", "jakbar", "jakut", "jaktim", "scbd", "sudirman", "kuningan", "thamrin")):
-            return True
-    return False
-
-
-def fetch_live_jobstreet_jobs(
-    keyword: str,
-    location: str,
-    blacklist_kws: List[str],
-    applied_pairs: set,
-    applied_ids: set,
-    limit: int = 10,
-    min_salary: int = 0,
-    strict_area: bool = True,
-) -> List[Dict[str, str]]:
-    """
-    Mengambil daftar lowongan asli secara live dari API publik JobStreet Indonesia via HTTP
-    dengan filter gaji bulanan (salaryrange), filter ketat area/domisili, & anti-duplikat.
-    """
-    import urllib.parse
-    import urllib.request
-
-    results: List[Dict[str, str]] = []
-    default_blocks = ["mandarin", "intern", "internship", "magang", "pkl", "freelance"] + list(blacklist_kws or [])
-    try:
-        kw_q = urllib.parse.quote(keyword or "Finance Accounting")
-        raw_loc = (location or "Jakarta Raya").strip()
-        primary_loc = raw_loc.split(",")[0].strip() or "Jakarta Raya"
-        is_remote = primary_loc.lower() == "remote"
-        where_q = "" if is_remote else f"&where={urllib.parse.quote(primary_loc)}"
-        wa_q = "&workarrangement=3" if is_remote else ""
-        sal_q = f"&salaryrange={min_salary}-&salarytype=monthly" if min_salary >= 1_000_000 else ""
-        api_url = (
-            f"https://id.jobstreet.com/api/jobsearch/v5/search"
-            f"?siteKey=ID-Main&sourcesystem=houston&keywords={kw_q}{where_q}{wa_q}{sal_q}&sortmode=ListedDate&page=1&pageSize=40&locale=id-ID"
-        )
-        req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            items = payload.get("data") or []
-            for item in items:
-                jid = str(item.get("id") or "").strip()
-                title = str(item.get("title") or "").strip()
-                comp = str((item.get("advertiser") or {}).get("description") or "Perusahaan").replace("\xa0", " ").strip()
-                locs = item.get("locations") or []
-                loc_lbl = str(locs[0].get("label") if locs else "").replace("\xa0", " ").strip()
-                sal_lbl = str(item.get("salaryLabel") or "").replace("\xa0", " ").strip() or "Sesuai Kesepakatan"
-                if not jid or not title:
-                    continue
-                if jid in applied_ids or (title.lower(), comp.lower()) in applied_pairs:
-                    continue
-                combined_low = f"{title} {comp}".lower()
-                if any(b in combined_low for b in default_blocks if b):
-                    continue
-                if loc_lbl and not _matches_area_filter(loc_lbl, raw_loc, strict_area=strict_area):
-                    continue
-                results.append({
-                    "job_id": jid,
-                    "title": title,
-                    "company": comp,
-                    "location": loc_lbl or primary_loc,
-                    "salary_range": sal_lbl,
-                    "listed_at": str(item.get("listingDate") or ""),
-                    "posted_label": str(item.get("listingDateDisplay") or "").replace("\xa0", " ").strip(),
-                    "url": f"https://id.jobstreet.com/id/job/{jid}"
-                })
-                if len(results) >= limit:
-                    break
-    except Exception as e:
-        print(f"[JobStreet Live HTTP Discovery Warning] {e}")
-    return results
 
 
 def run_bot_worker(platform: str, keyword: str, location: str, max_applies: int, dry_run: bool, user_id: str = "usr_demo"):
@@ -158,7 +53,7 @@ def run_bot_worker(platform: str, keyword: str, location: str, max_applies: int,
     sal_note = f" | Min Gaji: Rp {min_sal:,}" if min_sal >= 1_000_000 else ""
     add_log(f"Memindai lowongan aktif ({plat_label})... Target: '{target_role}' di {target_loc}{sal_note} (Batas: {max_applies} lowongan)", source="bot", event_type="BOT_START", user_id=user_id)
 
-    raw_apps = db.get_applications(limit=500, user_id=user_id)
+    raw_apps = db.applications.get_applications(limit=500, user_id=user_id)
     existing_apps = raw_apps.get("jobs", []) if isinstance(raw_apps, dict) else []
     applied_ids = {str(a.get("job_id") or "").replace("js_", "") for a in existing_apps if isinstance(a, dict)}
     applied_pairs = {((a.get("title") or "").lower(), (a.get("company") or "").lower()) for a in existing_apps if isinstance(a, dict)}
@@ -188,12 +83,12 @@ def run_bot_worker(platform: str, keyword: str, location: str, max_applies: int,
     add_log(f"Sesi Web Autopilot ({plat_label}) selesai. Untuk submit 1-klik langsung dengan sesi login Anda, gunakan Ekstensi Chrome Karivio.", source="bot", event_type="BOT_FINISH", user_id=user_id)
 
 @router.post("/api/bot/start")
-def api_start_bot(payload: dict, request: Request):
+def api_start_bot(payload: StartBotRequest, request: Request):
     global bot_state
     user = require_user(get_current_user(request))
     uid = user["id"]
     require_feature(user, "can_autopilot", "Web Autopilot")
-    today_applied = db.get_today_applied_count(user_id=uid)
+    today_applied = db.applications.get_today_applied_count(user_id=uid)
     policy = check_daily_apply_quota(user, today_applied)
     remaining_quota = max(1, int(policy["daily_quota"]) - today_applied)
 
@@ -204,11 +99,11 @@ def api_start_bot(payload: dict, request: Request):
         if bot_state["is_running"]:
             return {"status": "error", "message": "Otomasi sudah sedang berjalan!"}
         
-        platform = payload.get("platform", "jobstreet")
-        keyword = payload.get("keyword") or default_kw
-        location = payload.get("location") or default_loc
-        max_applies = min(int(payload.get("max_applies", 5)), remaining_quota)
-        dry_run = bool(payload.get("dry_run", False))
+        platform = payload.platform or "jobstreet"
+        keyword = payload.keyword or default_kw
+        location = payload.location or default_loc
+        max_applies = min(int(payload.max_applies if payload.max_applies is not None else 5), remaining_quota)
+        dry_run = bool(payload.dry_run)
 
         bot_state["is_running"] = True
         bot_state["user_id"] = uid
@@ -256,8 +151,7 @@ def api_clear_bot_logs(request: Request):
         if bot_state.get("user_id") == uid:
             bot_state["logs"] = []
     try:
-        with db.get_conn() as conn:
-            conn.execute("DELETE FROM activity_logs WHERE user_id = %s AND source = 'bot'", (uid,))
+        db.activity.clear_bot_logs(uid)
     except Exception:
         pass
     return {"status": "success", "message": "Riwayat aktivitas Web Autopilot berhasil dibersihkan."}
@@ -266,7 +160,7 @@ def api_clear_bot_logs(request: Request):
 def api_bot_status(request: Request):
     user = require_user(get_current_user(request))
     uid = user["id"]
-    recent_db_logs = db.get_recent_logs(limit=40, user_id=uid)
+    recent_db_logs = db.activity.get_recent_logs(limit=40, user_id=uid)
     bad_markers = ("Traceback", "File \"/", "playwright._impl", "ERR_NAME_NOT_RESOLVED", "kode keluar: 1", "raise rewrite_error")
     formatted_logs = [
         f"[{r['created_at'].strftime('%H:%M:%S') if hasattr(r['created_at'], 'strftime') else str(r['created_at'])[11:19]}] {r['message']}"
@@ -285,14 +179,14 @@ def api_bot_status(request: Request):
             "location": bot_state["location"] if is_owner else "",
             "applied_session": bot_state["applied_session"] if is_owner else 0,
             "started_at": bot_state["started_at"] if is_owner else None,
-            "today_applied": db.get_today_applied_count(user_id=uid),
+            "today_applied": db.applications.get_today_applied_count(user_id=uid),
             "logs": combined_logs[-50:]
         }
 
 @router.get("/api/logs")
 def api_get_logs(request: Request, limit: int = 50):
     user = require_user(get_current_user(request))
-    return {"status": "success", "logs": db.get_recent_logs(limit=limit, user_id=user["id"])}
+    return {"status": "success", "logs": db.activity.get_recent_logs(limit=limit, user_id=user["id"])}
 
 
 @router.get("/api/bot/safety")
@@ -303,27 +197,18 @@ def api_get_safety(request: Request):
     tier = policy["tier"]
     daily_quota = int(policy["daily_quota"])
     portal_caps = dict(policy.get("portal_daily_caps") or {"jobstreet": 20, "linkedin": 10, "glints": 10})
-    today_applied = db.get_today_applied_count(user_id=uid)
+    today_applied = db.applications.get_today_applied_count(user_id=uid)
 
     # Hitung pemakaian hari ini per portal (JobStreet, LinkedIn, Glints) untuk Karivio Shield
     today_by_portal = {"jobstreet": 0, "linkedin": 0, "glints": 0}
     try:
-        today_prefix = datetime.now().strftime("%Y-%m-%d")
-        with db.get_conn() as conn:
-            cur = conn.cursor()
-            cur.execute(
-                "SELECT LOWER(COALESCE(platform, '')) AS plat, COUNT(*) AS cnt FROM applied_jobs WHERE user_id = ? AND applied_at LIKE ? GROUP BY LOWER(COALESCE(platform, ''))",
-                (uid, f"{today_prefix}%"),
-            )
-            for row in cur.fetchall():
-                pl = str(row["plat"] if isinstance(row, dict) else row[0])
-                cnt = int(row["cnt"] if isinstance(row, dict) else row[1])
-                if "jobstreet" in pl:
-                    today_by_portal["jobstreet"] += cnt
-                elif "linkedin" in pl:
-                    today_by_portal["linkedin"] += cnt
-                elif "glints" in pl:
-                    today_by_portal["glints"] += cnt
+        for pl, cnt in db.applications.get_today_applied_by_platform(uid).items():
+            if "jobstreet" in pl:
+                today_by_portal["jobstreet"] += cnt
+            elif "linkedin" in pl:
+                today_by_portal["linkedin"] += cnt
+            elif "glints" in pl:
+                today_by_portal["glints"] += cnt
     except Exception as e:
         print(f"[safety today_by_portal warning] {e}")
 
@@ -362,13 +247,13 @@ def api_get_safety(request: Request):
     }
 
 @router.post("/api/bot/safety")
-def api_update_safety(payload: dict, request: Request):
+def api_update_safety(payload: SafetyUpdateRequest, request: Request):
     user = require_user(get_current_user(request))
     policy = get_tier_policy(user)
     max_tier_quota = int(policy["daily_quota"])
     if max_tier_quota <= 0:
         raise HTTPException(status_code=402, detail="Aktifkan paket berlangganan terlebih dahulu untuk mengatur batas pengiriman harian.")
-    requested = int(payload.get("daily_quota", max_tier_quota))
+    requested = int(max_tier_quota if payload.daily_quota is None else payload.daily_quota)
     capped = max(5, min(max_tier_quota, requested))
     return {
         "status": "success",
@@ -379,7 +264,7 @@ def api_update_safety(payload: dict, request: Request):
 
 
 @router.post("/api/bot/verify-portal-trial")
-def api_verify_portal_trial(payload: dict, request: Request):
+def api_verify_portal_trial(payload: PortalTrialRequest, request: Request):
     """Enforce 1 JobStreet / LinkedIn / Glints account (SHA-256 hashed in browser) = 1 Trial lifetime."""
     user = require_user(get_current_user(request))
     policy = get_tier_policy(user)
@@ -388,12 +273,12 @@ def api_verify_portal_trial(payload: dict, request: Request):
     if tier != "TRIAL":
         return {"status": "ok", "allowed": True, "tier": tier}
 
-    platform = str(payload.get("platform") or "jobstreet").strip().lower()
-    portal_hash = str(payload.get("portal_hash") or "").strip().lower()
+    platform = str(payload.platform or "jobstreet").strip().lower()
+    portal_hash = str(payload.portal_hash or "").strip().lower()
     if not portal_hash or len(portal_hash) < 16:
         return {"status": "ok", "allowed": True, "bound": False, "tier": tier}
 
-    res = db.bind_or_verify_portal_trial(user["id"], platform, portal_hash)
+    res = db.users.bind_or_verify_portal_trial(user["id"], platform, portal_hash)
     if not res.get("allowed"):
         raise HTTPException(
             status_code=403,

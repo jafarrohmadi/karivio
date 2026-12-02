@@ -27,12 +27,8 @@ def healthz():
 @router.get("/readyz")
 def readyz():
     try:
-        with db.get_conn() as conn:
-            cur = conn.cursor()
-            cur.execute("SELECT 1 AS ok")
-            row = cur.fetchone()
-            if not row:
-                raise RuntimeError("Empty DB response")
+        if not db.ping():
+            raise RuntimeError("Empty DB response")
     except Exception as exc:
         raise HTTPException(
             status_code=503,

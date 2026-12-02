@@ -23,15 +23,22 @@ from core.deps import (
     unlocked_vault_keys,
 )
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
+from schemas.auth import (
+    DeleteAccountRequest,
+    ForgotPasswordRequest,
+    LoginRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+)
 
 router = APIRouter(tags=["auth"])
 
 
 @router.post("/api/auth/login")
-def api_auth_login(payload: dict, request: Request, response: Response):
+def api_auth_login(payload: LoginRequest, request: Request, response: Response):
     client_ip = request.client.host if request.client else "127.0.0.1"
-    email = payload.get("email", "").strip().lower()
-    user_key = payload.get("password", "")
+    email = payload.email.strip().lower()
+    user_key = payload.password
     if not email or not user_key:
         raise HTTPException(status_code=400, detail="Email dan kata sandi wajib diisi.")
 
@@ -39,7 +46,7 @@ def api_auth_login(payload: dict, request: Request, response: Response):
     check_login_rate_limit(rate_key)
     check_login_rate_limit(client_ip)
 
-    user = db.get_user_by_email(email)
+    user = db.users.get_user_by_email(email)
 
     if not user:
         record_failed_login(rate_key)
@@ -55,10 +62,10 @@ def api_auth_login(payload: dict, request: Request, response: Response):
 
     reset_login_attempts(rate_key)
     reset_login_attempts(client_ip)
-    db.update_last_login(user["id"])
+    db.users.update_last_login(user["id"])
     token = generate_session_token()
     expires_at = (datetime.now() + timedelta(days=30)).isoformat()
-    db.create_session(token=token, user_id=user["id"], expires_at=expires_at)
+    db.sessions.create_session(token=token, user_id=user["id"], expires_at=expires_at)
 
     is_sec = _is_secure_request(request)
     response.set_cookie(key="karivio_session", value=token, max_age=86400 * 30, httponly=True, samesite="lax", secure=is_sec)
@@ -72,11 +79,11 @@ def api_auth_login(payload: dict, request: Request, response: Response):
         "entitlements": policy,
         "status": user.get("status", "ACTIVE")
     }
-    db.log_activity(source="auth", event_type="LOGIN_SUCCESS", message=f"User {user['full_name']} ({email}) berhasil masuk.", user_id=user["id"])
+    db.activity.log_activity(source="auth", event_type="LOGIN_SUCCESS", message=f"User {user['full_name']} ({email}) berhasil masuk.", user_id=user["id"])
     return {"status": "success", "message": "Berhasil masuk!", "user": user_data, "token": token}
 
 @router.post("/api/auth/register")
-def api_auth_register(payload: dict, request: Request, response: Response):
+def api_auth_register(payload: RegisterRequest, request: Request, response: Response):
     client_ip = request.client.host if request.client else "127.0.0.1"
     check_endpoint_rate_limit(
         "register",
@@ -85,10 +92,10 @@ def api_auth_register(payload: dict, request: Request, response: Response):
         window_sec=600,
         message="Terlalu banyak percobaan pendaftaran dari perangkat ini. Silakan coba lagi dalam 10 menit.",
     )
-    email = payload.get("email", "").strip().lower()
-    full_name = (payload.get("full_name") or payload.get("name") or "").strip()
-    whatsapp = payload.get("whatsapp", "").strip()
-    user_secret = payload.get("password", "")
+    email = payload.email.strip().lower()
+    full_name = (payload.full_name or payload.name).strip()
+    whatsapp = payload.whatsapp.strip()
+    user_secret = payload.password
 
     if not email or not full_name or not user_secret:
         raise HTTPException(status_code=400, detail="Semua bidang formulir wajib diisi.")
@@ -96,7 +103,7 @@ def api_auth_register(payload: dict, request: Request, response: Response):
     if len(user_secret) < 6:
         raise HTTPException(status_code=400, detail="Kata sandi minimal 6 karakter.")
 
-    existing = db.get_user_by_email(email)
+    existing = db.users.get_user_by_email(email)
     if existing:
         raise HTTPException(status_code=409, detail="Email ini sudah terdaftar. Silakan gunakan menu Masuk.")
 
@@ -104,7 +111,7 @@ def api_auth_register(payload: dict, request: Request, response: Response):
     sec_hash = hash_password(user_secret)
     try:
         # Akun baru berstatus UNPAID sampai pembayaran paket dikonfirmasi
-        user = db.create_user(user_id=user_id, email=email, full_name=full_name, password_hash=sec_hash, whatsapp=whatsapp, tier="UNPAID")
+        user = db.users.create_user(user_id=user_id, email=email, full_name=full_name, password_hash=sec_hash, whatsapp=whatsapp, tier="UNPAID")
     except Exception as err:
         err_msg = str(err).lower()
         if "unique" in err_msg or "duplicate" in err_msg:
@@ -114,29 +121,29 @@ def api_auth_register(payload: dict, request: Request, response: Response):
     # Inisialisasi profil kandidat terisolasi untuk user baru
     get_profile_data(user=user)
     # Seed starter Q&A khusus untuk user ini
-    db.add_qa(category="Gaji", question="Berapa ekspektasi gaji Anda?", answer="Sesuai dengan standar industri dan kualifikasi peran ini.", user_id=user_id)
-    db.add_qa(category="Umum", question="Kapan Anda bisa mulai bergabung?", answer="Dapat bergabung segera (immediate) atau 1 bulan pemberitahuan.", user_id=user_id)
+    db.qa.add_qa(category="Gaji", question="Berapa ekspektasi gaji Anda?", answer="Sesuai dengan standar industri dan kualifikasi peran ini.", user_id=user_id)
+    db.qa.add_qa(category="Umum", question="Kapan Anda bisa mulai bergabung?", answer="Dapat bergabung segera (immediate) atau 1 bulan pemberitahuan.", user_id=user_id)
 
     # Generate kode referral unik & catat jika mendaftar via undangan teman
-    my_ref_code = db.ensure_referral_code(user_id, full_name)
+    my_ref_code = db.referrals.ensure_referral_code(user_id, full_name)
     user["referral_code"] = my_ref_code
-    incoming_ref = str(payload.get("referral_code") or "").strip().upper()
+    incoming_ref = payload.referral_code.strip().upper()
     if incoming_ref:
-        db.apply_referral_signup(user_id, full_name, incoming_ref)
+        db.referrals.apply_referral_signup(user_id, full_name, incoming_ref)
 
     token = generate_session_token()
     expires_at = (datetime.now() + timedelta(days=30)).isoformat()
-    db.create_session(token=token, user_id=user_id, expires_at=expires_at)
+    db.sessions.create_session(token=token, user_id=user_id, expires_at=expires_at)
 
     is_sec = _is_secure_request(request)
     response.set_cookie(key="karivio_session", value=token, max_age=86400 * 30, httponly=True, samesite="lax", secure=is_sec)
-    db.log_activity(source="auth", event_type="REGISTER_SUCCESS", message=f"Pendaftaran user baru: {full_name} ({email})", user_id=user_id)
+    db.activity.log_activity(source="auth", event_type="REGISTER_SUCCESS", message=f"Pendaftaran user baru: {full_name} ({email})", user_id=user_id)
     return {"status": "success", "message": "Pendaftaran berhasil!", "user": user, "token": token}
 
 @router.get("/api/referral/me")
 def api_get_my_referral(request: Request):
     user = require_user(get_current_user(request))
-    summary = db.get_referral_summary(user["id"], user.get("full_name", ""))
+    summary = db.referrals.get_referral_summary(user["id"], user.get("full_name", ""))
     origin = (settings.public_base_url or str(request.base_url)).rstrip("/")
     ref_link = f"{origin}/register?ref={summary['referral_code']}"
     import urllib.parse
@@ -150,18 +157,18 @@ def api_get_my_referral(request: Request):
 
 @router.post("/api/account/delete")
 @router.delete("/api/account/delete")
-def api_delete_account(payload: dict, request: Request, response: Response):
+def api_delete_account(payload: DeleteAccountRequest, request: Request, response: Response):
     user = get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Sesi masuk tidak valid.")
-    pwd = payload.get("password", "")
+    pwd = payload.password
     if not verify_password(pwd, user.get("password_hash", "")):
         raise HTTPException(status_code=400, detail="Konfirmasi kata sandi salah. Penghapusan akun dibatalkan demi keamanan.")
 
     user_id = user["id"]
-    db.delete_user_account_and_data(user_id)
+    db.users.delete_user_account_and_data(user_id)
     response.delete_cookie("karivio_session")
-    db.log_activity(source="auth", event_type="ACCOUNT_DELETED", message=f"Akun user {user_id} ({user['email']}) dan seluruh data telah dihapus permanen (UU PDP).")
+    db.activity.log_activity(source="auth", event_type="ACCOUNT_DELETED", message=f"Akun user {user_id} ({user['email']}) dan seluruh data telah dihapus permanen (UU PDP).")
     return {"status": "success", "message": "Akun dan seluruh data pribadi Anda telah dihapus permanen sesuai UU PDP No. 27/2022."}
 
 @router.get("/api/auth/me")
@@ -195,7 +202,7 @@ def api_auth_logout(request: Request, response: Response):
     auth_hdr = request.headers.get("Authorization", "")
     bearer = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else None
     for tok in {t for t in (token, bearer) if t}:
-        db.delete_session(tok)
+        db.sessions.delete_session(tok)
     response.delete_cookie(key="karivio_session")
     return {"status": "success", "message": "Sesi berhasil dicabut & brankas data dikunci kembali."}
 
@@ -234,7 +241,7 @@ def _send_reset_email_if_configured(to_email: str, reset_url: str) -> bool:
 
 
 @router.post("/api/auth/forgot-password")
-def api_auth_forgot_password(payload: dict, request: Request):
+def api_auth_forgot_password(payload: ForgotPasswordRequest, request: Request):
     """Membuat token reset sandi berlaku 30 menit (anti-enumeration + rate-limited)."""
     client_ip = request.client.host if request.client else "127.0.0.1"
     check_endpoint_rate_limit(
@@ -244,17 +251,17 @@ def api_auth_forgot_password(payload: dict, request: Request):
         window_sec=900,
         message="Terlalu banyak permintaan reset sandi. Silakan coba lagi 15 menit lagi.",
     )
-    email = (payload.get("email") or "").strip().lower()
+    email = payload.email.strip().lower()
     if not email or "@" not in email:
         raise HTTPException(status_code=400, detail="Masukkan alamat email yang valid.")
 
-    user = db.get_user_by_email(email)
+    user = db.users.get_user_by_email(email)
     reset_url = None
     email_sent = False
     if user:
         reset_token = generate_session_token()
         expires_at = (datetime.now() + timedelta(minutes=30)).isoformat()
-        db.create_password_reset(reset_token, user["id"], expires_at)
+        db.sessions.create_password_reset(reset_token, user["id"], expires_at)
         base = str(request.base_url).rstrip("/")
         reset_url = f"{base}/reset-password?token={reset_token}"
         email_sent = _send_reset_email_if_configured(email, reset_url)
@@ -273,17 +280,17 @@ def api_auth_forgot_password(payload: dict, request: Request):
 
 
 @router.post("/api/auth/reset-password")
-def api_auth_reset_password(payload: dict):
+def api_auth_reset_password(payload: ResetPasswordRequest):
     """Mengganti kata sandi menggunakan token reset yang valid & mencabut seluruh sesi lama."""
-    token = (payload.get("token") or "").strip()
-    new_secret = payload.get("new_password") or payload.get("password") or ""
+    token = payload.token.strip()
+    new_secret = payload.new_password or payload.password
     if not token or len(token) < 20:
         raise HTTPException(status_code=400, detail="Token reset tidak valid.")
     if len(new_secret) < 6:
         raise HTTPException(status_code=400, detail="Kata sandi baru minimal 6 karakter.")
 
     new_hash = hash_password(new_secret)
-    uid = db.consume_password_reset(token, new_hash)
+    uid = db.sessions.consume_password_reset(token, new_hash)
     if not uid:
         raise HTTPException(status_code=400, detail="Tautan reset sudah kedaluwarsa atau telah digunakan.")
     unlocked_vault_keys.pop(uid, None)

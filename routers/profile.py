@@ -25,6 +25,7 @@ from core.deps import (
 )
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
 
+from schemas.profile import SwitchProfileRequest, VaultUnlockRequest
 router = APIRouter(tags=["profile"])
 
 
@@ -78,7 +79,7 @@ def api_save_profile(payload: dict, request: Request):
                 cfg["answers_mapping"] = payload["answers_mapping"]
             save_config_data(cfg)
 
-        db.log_activity(source="user", event_type="PROFILE_UPDATE", message=f"Profil & CV untuk {prof_data.get('personal_info', {}).get('full_name', 'kandidat')} berhasil diperbarui.", user_id=uid)
+        db.activity.log_activity(source="user", event_type="PROFILE_UPDATE", message=f"Profil & CV untuk {prof_data.get('personal_info', {}).get('full_name', 'kandidat')} berhasil diperbarui.", user_id=uid)
         return {"status": "success", "message": "Profil berhasil disimpan ke database!", "vault_enabled": bool(vkey)}
     except HTTPException:
         raise
@@ -133,8 +134,13 @@ async def api_import_cv_to_profile(request: Request, file: UploadFile = File(...
 
     parsed = parse_cv_to_profile(raw_text, api_key=api_key, user_id=uid, tier=user_tier)
 
-    # Merge non-destruktif ke profil eksisting user
+    # Wajib buka / buat PIN Brankas Data terlebih dahulu sebelum menyimpan PII hasil import CV
     vkey = get_active_vault_key(user, request)
+    if not vkey:
+        raise HTTPException(
+            status_code=423,
+            detail="🔒 Brankas Data Pribadi sedang terkunci. Buat / masukkan PIN Pengaman Anda terlebih dahulu agar data CV langsung terenkripsi Zero-Knowledge.",
+        )
     existing = get_profile_data(user=user, vault_key=vkey) or {}
     merged = dict(existing)
     ex_pi = dict(existing.get("personal_info") or {})
@@ -189,7 +195,7 @@ async def api_import_cv_to_profile(request: Request, file: UploadFile = File(...
                 margin={"top": "12mm", "bottom": "12mm", "left": "14mm", "right": "14mm"},
             )
             browser.close()
-        db.record_generated_form(
+        db.generated_forms.record_generated_form(
             original_filename=f"CV_ATS_From_{filename[:80]}",
             output_filename=ats_pdf_filename,
             file_path=ats_pdf_path,
@@ -209,7 +215,7 @@ async def api_import_cv_to_profile(request: Request, file: UploadFile = File(...
         with open(pdf_path, "wb") as out_f:
             out_f.write(raw_bytes)
         try:
-            db.record_generated_form(
+            db.generated_forms.record_generated_form(
                 original_filename=filename[:120],
                 output_filename=saved_pdf_filename,
                 file_path=pdf_path,
@@ -221,7 +227,7 @@ async def api_import_cv_to_profile(request: Request, file: UploadFile = File(...
         except Exception as e:
             print(f"[CV Import PDF log warning] {e}")
 
-    db.log_activity(
+    db.activity.log_activity(
         source="user",
         event_type="CV_IMPORT",
         message=f"Import CV ({filename}) + upgrade ke format ATS Karivio ({saved_pdf_filename}): {len(parsed.get('experiences') or [])} pengalaman, {len(parsed.get('education') or [])} pendidikan, {len(parsed.get('skills') or [])} keahlian.",
@@ -244,18 +250,18 @@ async def api_import_cv_to_profile(request: Request, file: UploadFile = File(...
 
 
 @router.post("/api/profile/vault/unlock")
-def api_unlock_profile_vault(payload: dict, request: Request):
+def api_unlock_profile_vault(payload: VaultUnlockRequest, request: Request):
     """
     Menerima Kode Keamanan (PIN / Passphrase) dari user untuk mendekripsi (decode)
     brankas data pribadi kandidat di memori sesi aktif.
     """
     user = require_user(get_current_user(request))
     uid = user["id"]
-    vkey = (payload.get("vault_key") or payload.get("pin") or "").strip()
+    vkey = (payload.vault_key or payload.pin or "").strip()
     if not vkey or len(vkey) < 4:
         raise HTTPException(status_code=400, detail="Kode Keamanan / PIN minimal 4 karakter.")
 
-    cand = db.get_candidate_profile(uid)
+    cand = db.profiles.get_candidate_profile(uid)
     if cand and is_profile_vault_encrypted(cand):
         extra = cand.get("personal_info_extra") if isinstance(cand.get("personal_info_extra"), dict) else {}
         blob = str(extra.get("_vault_blob", ""))
@@ -264,7 +270,7 @@ def api_unlock_profile_vault(payload: dict, request: Request):
             raise HTTPException(status_code=403, detail="Kode Keamanan / PIN salah! Data tidak dapat di-decode.")
         unlocked_vault_keys[uid] = vkey
         prof = get_profile_data(user=user, vault_key=vkey)
-        db.log_activity(source="security", event_type="VAULT_DECODED", message="Brankas data pribadi berhasil dibuka & di-decode oleh pemilik akun.", user_id=uid)
+        db.activity.log_activity(source="security", event_type="VAULT_DECODED", message="Brankas data pribadi berhasil dibuka & di-decode oleh pemilik akun.", user_id=uid)
         return {
             "status": "success",
             "message": "Kode Keamanan valid! Data pribadi berhasil di-decode.",
@@ -272,12 +278,12 @@ def api_unlock_profile_vault(payload: dict, request: Request):
             "vault_security": prof.get("vault_security")
         }
     else:
-        # Jika belum pernah dienkripsi, kunci dengan PIN ini sekarang!
-        prof = get_profile_data(user=user)
+        # Jika belum pernah dienkripsi, migrasi data profil ke format ENCv1$ dengan PIN ini sekarang!
+        prof = get_profile_data(user=user, _allow_unencrypted_init=True)
         unlocked_vault_keys[uid] = vkey
         save_profile_data(prof, user=user, vault_key=vkey)
         prof_after = get_profile_data(user=user, vault_key=vkey)
-        db.log_activity(source="security", event_type="VAULT_ENABLED", message="Enkripsi Brankas Data Pribadi (PBKDF2-SHA256) berhasil diaktifkan.", user_id=uid)
+        db.activity.log_activity(source="security", event_type="VAULT_ENABLED", message="Enkripsi Brankas Data Pribadi (PBKDF2-SHA256) berhasil diaktifkan.", user_id=uid)
         return {
             "status": "success",
             "message": "Brankas Keamanan Data berhasil diaktifkan & di-decode untuk sesi ini!",
@@ -321,7 +327,7 @@ def api_get_profiles_compat(request: Request):
     }
 
 @router.post("/api/profiles/switch")
-def api_switch_profile_compat(payload: dict, request: Request):
+def api_switch_profile_compat(payload: SwitchProfileRequest, request: Request):
     user = require_user(get_current_user(request))
     profile = get_profile_data(user=user)
     p_info = profile.get("personal_info", {})

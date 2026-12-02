@@ -1,0 +1,163 @@
+"""
+repositories/users.py
+Users, trials, tiers and account deletion.
+SQL lives here; routers and services call these methods instead of writing queries.
+"""
+from datetime import datetime
+from typing import Any, Dict, List, Optional
+
+
+class UserRepository:
+    def __init__(self, db):
+        self.db = db
+
+    def create_user(self, user_id: str, email: str, full_name: str, password_hash: str, whatsapp: str = "", tier: str = "STANDAR") -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("""
+                INSERT INTO users (id, email, full_name, password_hash, whatsapp, tier, status, created_at, last_login)
+                VALUES (%s, %s, %s, %s, %s, %s, 'ACTIVE', %s, %s)
+            """, (user_id, email.lower().strip(), full_name.strip(), password_hash, whatsapp.strip(), tier, now, now))
+        return self.get_user_by_id(user_id)
+
+    def get_user_by_email(self, email: str) -> Optional[Dict[str, Any]]:
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM users WHERE email = %s", (email.lower().strip(),))
+            row = cur.fetchone()
+            return dict(row) if row else None
+
+    def get_user_by_id(self, user_id: str) -> Optional[Dict[str, Any]]:
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+            row = cur.fetchone()
+            return dict(row) if row else None
+
+    def update_last_login(self, user_id: str):
+        now = datetime.now().isoformat()
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("UPDATE users SET last_login = %s WHERE id = %s", (now, user_id))
+
+    def update_user_tier(self, user_id: str, tier: str, status: str = "ACTIVE") -> bool:
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("UPDATE users SET tier = %s, status = %s WHERE id = %s", (tier, status, user_id))
+            return True
+
+    def _normalize_wa(raw: str) -> str:
+        digits = "".join(ch for ch in str(raw or "") if ch.isdigit())
+        if digits.startswith("0"):
+            digits = "62" + digits[1:]
+        elif digits.startswith("8"):
+            digits = "62" + digits
+        return digits if len(digits) >= 9 else ""
+
+    def activate_user_trial(self, user_id: str, days: int = 1, whatsapp: str = "") -> Dict[str, Any]:
+        """Atomically activate a one-time free trial locked to 1 account + 1 normalized WhatsApp number."""
+        from datetime import timedelta as _td
+        norm_wa = self._normalize_wa(whatsapp)
+        exp_dt = datetime.now() + _td(days=max(1, int(days)))
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            if norm_wa:
+                wa_key = f"wa:{norm_wa}"
+                cur.execute("SELECT user_id FROM trial_claims WHERE claim_key = %s", (wa_key,))
+                existing = cur.fetchone()
+                if existing and existing[0] != user_id:
+                    return {
+                        "ok": False,
+                        "reason": "wa_used",
+                        "detail": "Nomor WhatsApp ini sudah pernah digunakan untuk Trial Gratis sebelumnya. Silakan upgrade ke paket Gold (Rp 49.000) untuk melanjutkan.",
+                    }
+            cur.execute(
+                """
+                UPDATE users
+                SET tier = 'TRIAL', status = 'ACTIVE', subscription_expires_at = %s
+                WHERE id = %s
+                  AND UPPER(COALESCE(tier, 'UNPAID')) IN ('UNPAID', 'FREE', '')
+                  AND subscription_expires_at IS NULL
+                """,
+                (exp_dt, user_id),
+            )
+            if cur.rowcount == 0:
+                return {
+                    "ok": False,
+                    "reason": "already_claimed",
+                    "detail": "Akun Anda tidak memenuhi syarat Trial Gratis (sudah pernah mengaktifkan trial atau sudah memiliki paket aktif).",
+                }
+            if norm_wa:
+                cur.execute(
+                    """
+                    INSERT INTO trial_claims (claim_key, claim_type, user_id, created_at)
+                    VALUES (%s, 'whatsapp', %s, %s)
+                    ON CONFLICT (claim_key) DO NOTHING
+                    """,
+                    (f"wa:{norm_wa}", user_id, datetime.now()),
+                )
+            return {"ok": True, "expires_at": exp_dt.isoformat()}
+
+    def bind_or_verify_portal_trial(self, user_id: str, platform: str, portal_hash: str) -> Dict[str, Any]:
+        """Enforce 1 portal account (JobStreet / LinkedIn / Glints SHA-256 hash) = 1 Trial lifetime."""
+        plat = (platform or "jobstreet").strip().lower()
+        phash = (portal_hash or "").strip().lower()
+        if not phash or len(phash) < 16:
+            return {"allowed": True, "bound": False}
+        claim_key = f"portal:{plat}:{phash[:64]}"
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT user_id FROM trial_claims WHERE claim_key = %s", (claim_key,))
+            row = cur.fetchone()
+            if row:
+                if row[0] == user_id:
+                    return {"allowed": True, "bound": True}
+                plat_label = {"jobstreet": "JobStreet", "linkedin": "LinkedIn", "glints": "Glints"}.get(plat, plat.title())
+                return {
+                    "allowed": False,
+                    "bound": True,
+                    "detail": f"Akun {plat_label} ini sudah pernah menggunakan Trial Gratis sebelumnya di akun Karivio lain. Silakan upgrade ke paket Gold (Rp 49.000) untuk lanjut melamar.",
+                }
+            cur.execute(
+                """
+                INSERT INTO trial_claims (claim_key, claim_type, user_id, created_at)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (claim_key) DO NOTHING
+                """,
+                (claim_key, f"portal_{plat}", user_id, datetime.now()),
+            )
+            return {"allowed": True, "bound": True}
+
+    def list_users_for_admin(self, limit: int = 200) -> List[Dict[str, Any]]:
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("""
+                SELECT id, email, full_name, whatsapp, tier, status, subscription_expires_at, created_at
+                FROM users
+                ORDER BY created_at DESC
+                LIMIT %s
+            """, (limit,))
+            return [dict(r) for r in cur.fetchall()]
+
+    def set_user_tier(self, user_id: str, tier: str, expires_at: Optional[str]) -> bool:
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("UPDATE users SET tier = %s, subscription_expires_at = %s WHERE id = %s", (tier, expires_at, user_id))
+            return cur.rowcount > 0
+
+    def delete_user_account_and_data(self, user_id: str) -> bool:
+        """UU PDP No. 27/2022: Permanently deletes user, sessions, applications, QA bank, forms, logs, and profiles."""
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("DELETE FROM user_sessions WHERE user_id = %s", (user_id,))
+            cur.execute("DELETE FROM applied_jobs WHERE user_id = %s", (user_id,))
+            cur.execute("DELETE FROM qa_bank WHERE user_id = %s", (user_id,))
+            cur.execute("DELETE FROM pending_questions WHERE user_id = %s", (user_id,))
+            cur.execute("DELETE FROM activity_logs WHERE user_id = %s", (user_id,))
+            cur.execute("DELETE FROM candidate_profile WHERE id = %s", (user_id,))
+            cur.execute("DELETE FROM generated_forms WHERE user_id = %s", (user_id,))
+            cur.execute("DELETE FROM payments WHERE user_id = %s", (user_id,))
+            cur.execute("DELETE FROM referral_rewards WHERE referrer_user_id = %s OR referred_user_id = %s", (user_id, user_id))
+            cur.execute("DELETE FROM users WHERE id = %s", (user_id,))
+            return True
