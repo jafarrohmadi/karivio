@@ -59,7 +59,8 @@ autoapply/
 ├── docker-entrypoint.sh           # Bootstrap script (tunggu DB siap, cek skema, jalankan uvicorn)
 ├── init-db.sql                    # Skrip inisialisasi DDL PostgreSQL & data awal
 ├── core/
-│   ├── database.py                # Database pool manager PostgreSQL (ThreadedConnectionPool, RowDict, RealDictCursor)
+│   ├── database.py                # Infrastruktur PostgreSQL: pool, get_conn, skema, wiring repository (db.users, db.applications, ...)
+│   ├── templating.py              # Environment Jinja2 (StrictUndefined, autoescape mati: escape eksplisit dengan |e / |tojson)
 │   ├── migrate_to_postgres.py     # Skrip migrasi 100% data dari SQLite lama ke PostgreSQL
 │   ├── auth.py                    # Hashing PBKDF2-SHA256 (>= 600k iterasi), token sesi, & kode unik invoice
 │   ├── landing_page.py            # Halaman publik (/) — Hero, Cara Kerja 3 Langkah, Dual-Mode, Keamanan
@@ -76,16 +77,24 @@ autoapply/
 │   ├── content.js                 # Floating widget "⚡ Karivio" & DOM form solver
 │   ├── popup.html / popup.js      # UI popup status koneksi & 1-Click Autofill
 │   └── sidepanel.html             # Panel samping pemantauan eksekusi
+├── routers/                       # Lapisan HTTP: validasi request, otorisasi, memanggil service/repository (tanpa SQL)
+├── schemas/                       # Model Pydantic request per fitur (RequestModel: abaikan field asing, null -> "")
+├── services/                      # Logika bisnis murni tanpa FastAPI/DB (hr_message, career_guard, url_safety, job_discovery, biodata_template)
+├── repositories/                  # Seluruh SQL, satu kelas per entitas (users, sessions, profiles, applications, qa, payments, referrals, ...)
+├── templates/                     # Template Jinja2 halaman (auth/, blog/, legal/, cv/, pages/): HTML tidak lagi di dalam string Python
 └── tests/
-    ├── test_owasp_remediation.py  # Suite pengujian keamanan OWASP Top 10
-    ├── test_multi_tenant_isolation.py # Verifikasi pemisahan data antar-pengguna & hard-delete UU PDP
-    ├── test_bruteforce_all.py     # Suite pengujian fungsional API & fitur
-    └── verify_all_menus_e2e.py    # Suite verifikasi Playwright End-to-End 10 menu + Auth
+    ├── unit/                      # pytest tanpa server/DB: services, schemas, template (make test-unit)
+    ├── integration/               # pytest ke PostgreSQL lokal: repositories (make test-integration)
+    ├── golden/                    # capture_pages.py + compare.py: bukti render halaman identik sebelum/sesudah refactor
+    └── run_all_tests.py           # Suite end-to-end API + Playwright terhadap server hidup (KARIVIO_TEST_URL, make test)
 ```
 
 ---
 
-## 3. Skema Database (`core/database.py`)
+### 2.1 Arah Dependensi
+`routers` memakai `schemas`, `services`, dan `repositories` (lewat `core.database.db`). `services` tidak mengimpor FastAPI maupun database; konfigurasi dan kunci API dikirim sebagai parameter. `repositories` hanya menerima objek `Database` untuk `get_conn()`.
+
+## 3. Skema Database (`core/database.py`, `repositories/`)
 
 Seluruh state aplikasi disimpan secara persisten di **PostgreSQL 18** (database: `karivio`, port `5432`) dengan *connection pool* (`ThreadedConnectionPool`) dan 8 tabel inti (ditambah tabel pendukung `payments` yang dinonaktifkan sementara di UI, lihat `DL-007`):
 

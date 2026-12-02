@@ -110,8 +110,8 @@ def main():
 
     # Login Admin Karivio
     st_al, d_al, _ = http_req("POST", "/api/auth/login", {
-        "email": "admin" + at + "karivio.id",
-        "password": "Karivio" + "Admin" + "2026!",
+        "email": os.environ.get("KARIVIO_TEST_ADMIN_EMAIL", ""),
+        "password": os.environ.get("KARIVIO_TEST_ADMIN_PASSWORD", ""),
     })
     admin_tok = d_al.get("token") if isinstance(d_al, dict) else None
     st_ov, d_ov, _ = http_req("GET", "/api/admin/overview", token=admin_tok)
@@ -277,6 +277,14 @@ def main():
     # =========================================================================
     # SUITE J (UI): PLAYWRIGHT DESKTOP + MOBILE 390px + ZERO JS/API ERRORS
     # =========================================================================
+    # UI login memakai user QA sendiri (tidak bergantung pada akun demo / ENABLE_DEMO_LOGIN)
+    mail_ui = f"qa_suite_ui_{ts}{at}karivio.test"
+    st_ui, d_ui, _ = http_req("POST", "/api/auth/register", {
+        "full_name": "QA UI Flow", "email": mail_ui, "whatsapp": "081200000999", "password": sec_pass
+    })
+    uid_ui = (d_ui.get("user") or {}).get("id") if isinstance(d_ui, dict) else None
+    if uid_ui:
+        CREATED_UIDS.append(uid_ui)
     with sync_playwright() as p:
         b = p.chromium.launch(headless=True)
         page = b.new_page(viewport={"width": 1440, "height": 900})
@@ -287,7 +295,8 @@ def main():
         page.goto(f"{BASE}/", wait_until="networkidle")
         page.goto(f"{BASE}/en", wait_until="networkidle")
         page.goto(f"{BASE}/login", wait_until="networkidle")
-        page.locator("button:has-text('Coba Akun Demo')").click()
+        page.fill("#login-email", mail_ui)
+        page.fill("#login-password", sec_pass)
         page.locator("#btn-submit-login").click()
         page.wait_for_selector("#btn-tab-dashboard", timeout=15000)
         page.wait_for_timeout(1000)
@@ -322,7 +331,7 @@ def main():
     # CLEANUP ALL QA TEST DATA (PRESERVE DEMO & ADMIN 100%)
     # =========================================================================
     for uid in CREATED_UIDS:
-        db.delete_user_account_and_data(uid)
+        db.users.delete_user_account_and_data(uid)
     print(f"\nCLEANED_UP_QA_USERS: {len(CREATED_UIDS)}")
 
     passed = sum(1 for r in RESULTS if r[3])
