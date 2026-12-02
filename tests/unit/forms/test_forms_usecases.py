@@ -7,6 +7,7 @@ from application.usecases.forms.apply_assist import (
     AutofillCommand,
     AutofillFromLink,
     DraftApplicationEmail,
+    DraftCoverLetter,
     RecordEmailApplication,
 )
 from application.usecases.forms.cv import (
@@ -599,3 +600,42 @@ def test_quick_tailor_reports_the_score_the_engine_actually_returns():
     files, engine = FakeFiles(), ScoringEngine()
     export = ExportCvPdf(FakeProfiles(), engine, PublishPdf(FakeRenderer(), files, FakeForms(), now=NOW), FakeLimiter())
     assert QuickTailorPdf(FakeProfiles(), engine, export, files).execute(PRO, "Staff", "", "", "").match_score == 64
+
+
+# ---- cover letter per job post --------------------------------------------------------------
+class FakeCoverWriter:
+    def __init__(self, error=None):
+        self.error, self.calls = error, []
+
+    def write(self, job_text, profile, title, company, language, api_key, user_id, use_gemini, tier):
+        self.calls.append((language, use_gemini, tier, api_key, user_id))
+        if self.error:
+            raise ValueError(self.error)
+        return {"cover_letter": "Yth.", "engine": "gemini"}
+
+
+def test_cover_letter_passes_language_plan_flag_and_tier():
+    writer = FakeCoverWriter()
+    out = DraftCoverLetter(FakeProfiles(), writer, FakeKeys(), FakeLimiter()).execute(PRO, None, "teks", "", "", "")
+    assert out == {"cover_letter": "Yth.", "engine": "gemini"}
+    assert writer.calls == [("auto", True, "PRO", "KEY", "u1")]
+
+
+def test_trial_users_get_the_local_writer_not_gemini():
+    writer = FakeCoverWriter()
+    trial = {"id": "u7", "tier": "TRIAL"}
+    DraftCoverLetter(FakeProfiles(), writer, FakeKeys(), FakeLimiter()).execute(trial, None, "teks", "T", "C", "en")
+    assert writer.calls == [("en", False, "TRIAL", "KEY", "u7")]
+
+
+def test_cover_letter_checks_plan_vault_limit_and_input():
+    with pytest.raises(FeatureNotInPlanError):
+        DraftCoverLetter(FakeProfiles(), FakeCoverWriter(), FakeKeys(), FakeLimiter()).execute(FREE, None, "t", "", "", "")
+    with pytest.raises(VaultLockedError, match="cover letter"):
+        DraftCoverLetter(FakeProfiles(locked=True), FakeCoverWriter(), FakeKeys(), FakeLimiter()).execute(PRO, None, "t", "", "", "")
+    writer, limiter = FakeCoverWriter(), FakeLimiter(block=True)
+    with pytest.raises(RateLimitedError):
+        DraftCoverLetter(FakeProfiles(), writer, FakeKeys(), limiter).execute(PRO, None, "t", "", "", "")
+    assert limiter.hits == [("cover_letter", "u1")] and writer.calls == []
+    with pytest.raises(ValidationFailedError, match="minimal 30"):
+        DraftCoverLetter(FakeProfiles(), FakeCoverWriter(error="Tempel deskripsi lowongan (minimal 30 karakter)."), FakeKeys(), FakeLimiter()).execute(PRO, None, "", "", "", "")

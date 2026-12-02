@@ -66,6 +66,13 @@ class DraftEmailRequest(RequestModel):
     language: Text = ""
 
 
+class CoverLetterRequest(RequestModel):
+    job_text: Text = ""
+    title: Text = ""
+    company: Text = ""
+    language: Text = ""
+
+
 class RecordEmailSentRequest(RequestModel):
     to_email: Text = ""
     title: Text = ""

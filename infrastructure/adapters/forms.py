@@ -191,6 +191,13 @@ class AtsLinkAutofill:
                                       custom_location=custom_location, api_key=api_key, user_id=user_id)
 
 
+class AiCoverLetterWriter:
+    def write(self, job_text, profile, title, company, language, api_key, user_id, use_gemini, tier) -> Dict[str, Any]:
+        from core.cover_letter import draft_cover_letter
+        return draft_cover_letter(job_text=job_text, profile=profile, title=title, company=company, language=language,
+                                  api_key=api_key, user_id=user_id, use_gemini=use_gemini, tier=tier)
+
+
 class GmailEmailDrafter:
     def draft(self, job_text, profile, to_email, title, company, language, api_key, user_id, use_gemini) -> Dict[str, Any]:
         from core.email_apply import draft_email_application

@@ -174,3 +174,16 @@ Dokumen ini mencatat seluruh Keputusan Arsitektur & Produk (*Architectural Decis
   3. Tagline hero "We Apply. You Interview." dipertahankan. CTA utama "Coba Gratis 7 Hari", dan pengunjung HP mendapat keterangan "butuh laptop/PC" serta tombol kirim link ke WhatsApp.
   4. Latar pemandangan (hero, Fitur, Harga, CTA akhir) dihapus agar sejalan dengan prinsip "fungsional, bukan dekorasi".
 - **Konsekuensi:** HTML landing turun dari sekitar 690 KB menjadi sekitar 120 KB. Perubahan gambar landing harus mengganti nama file atau menunggu cache 1 hari. Latar pemandangan di section Fitur, Harga, dan CTA akhir juga dihapus. Lighthouse mobile: skor 65 menjadi 86 dan LCP 6,4 s menjadi 3,3 s.
+
+---
+### DL-016: Cover Letter AI per Lowongan dengan Cadangan Lokal
+- **Status:** Accepted | **Tanggal:** 2026-12-03 | **Menggantikan:** template cover letter tetap di `core/link_autofill.py`
+- **Alternatif dipertimbangkan:** Meminta Gemini menulis seluruh surat termasuk salam dan tanda tangan; mengirim profil lengkap ke Gemini; menebak posisi dari baris pertama teks lowongan seperti pada fitur AI Email Apply.
+- **Konteks:** Pesaing (FastApply, AIApply, Simplify+) menjual cover letter AI per lowongan, sedangkan Karivio hanya mengisi nama perusahaan dan posisi ke template. Uji awal menunjukkan penebak perusahaan di `core/email_apply.py` terlalu rakus (menghasilkan "PT Acme Indonesia membutuhkan Tax Officer dengan"), yang di sebuah surat berarti salam yang salah.
+- **Keputusan:**
+  1. Gemini hanya menulis isi surat. Salam, penutup, dan tanda tangan dibuat lokal. Email dan nomor HP tidak dikirim ke Gemini.
+  2. Teks AI dipakai hanya jika lolos pemeriksaan: tanpa placeholder, tanpa angka di luar profil atau lowongan, panjang 60 sampai 260 kata. Jika tidak, surat lokal dikembalikan dengan `fallback_reason`.
+  3. Posisi hanya diambil dari label eksplisit ("Posisi:", "Role:", dll.), perusahaan berhenti di kata huruf kecil pertama, dan hasil deteksi ditampilkan agar pengguna bisa mengoreksinya. Nilai default aplikasi dianggap tidak diketahui.
+  4. Paket TRIAL mendapat penyusun lokal (`can_gemini_ai` tetap tidak aktif). Kuota harian Gemini per tier yang sudah ada tetap berlaku.
+- **Konsekuensi:** Pemeriksaan hanya menjaga angka, placeholder, dan panjang. Model masih bisa menambah kalimat yang terlalu bagus (misalnya "berhasil menyederhanakan proses"), sehingga UI meminta pengguna membaca ulang. Hasil autofill link kini memakai penyusun lokal yang sama, tanpa panggilan Gemini tambahan.
+

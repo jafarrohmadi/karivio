@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Mapping, Optional
 
 from application.interfaces.common import ActivityLog
-from application.interfaces.forms import AiKeys, DocumentProfiles, EmailDrafter, LinkAutofillEngine
+from application.interfaces.forms import AiKeys, CoverLetterWriter, DocumentProfiles, EmailDrafter, LinkAutofillEngine, RateLimiter
 from application.interfaces.tracker import ApplicationRepository
 from domain.entitlements import ensure_feature, get_tier_policy
 from domain.exceptions import ValidationFailedError, VaultLockedError
@@ -86,6 +86,27 @@ class DraftApplicationEmail:
         try:
             return self._drafter.draft(job_text or "", profile, to_email or "", title or "", company or "", language or "auto",
                                        self._keys.gemini_key(), user["id"], bool(policy.get("can_gemini_ai", False)))
+        except ValueError as exc:
+            raise ValidationFailedError(str(exc))
+
+
+class DraftCoverLetter:
+    """A cover letter for one job post: Gemini writes the body on plans that include it, a local template otherwise."""
+
+    def __init__(self, profiles: DocumentProfiles, writer: CoverLetterWriter, keys: AiKeys, limiter: RateLimiter):
+        self._profiles, self._writer, self._keys, self._limiter = profiles, writer, keys, limiter
+
+    def execute(self, user: Mapping[str, Any], vault_key: Optional[str], job_text: str, title: str, company: str,
+                language: str) -> Dict[str, Any]:
+        policy = ensure_feature(get_tier_policy(user), "can_link_autofill", "Cover Letter AI per Lowongan")
+        self._limiter.hit("cover_letter", user["id"], limit=10, window_sec=300,
+                          message="Terlalu banyak permintaan cover letter. Coba lagi dalam beberapa menit.")
+        profile = self._profiles.vaulted(user, vault_key)
+        ensure_vault_unlocked(profile, "menyusun cover letter")
+        try:
+            return self._writer.write(job_text or "", profile, title or "", company or "", language or "auto",
+                                      self._keys.gemini_key(), user["id"], bool(policy.get("can_gemini_ai", False)),
+                                      str(policy.get("tier", "STANDAR")))
         except ValueError as exc:
             raise ValidationFailedError(str(exc))
 

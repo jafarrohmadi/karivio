@@ -104,3 +104,8 @@ class LinkAutofillEngine(Protocol):
 class EmailDrafter(Protocol):
     def draft(self, job_text: str, profile: Dict[str, Any], to_email: str, title: str, company: str, language: str,
               api_key: str, user_id: str, use_gemini: bool) -> Dict[str, Any]: ...  # ValueError for unusable input
+
+
+class CoverLetterWriter(Protocol):
+    def write(self, job_text: str, profile: Dict[str, Any], title: str, company: str, language: str,
+              api_key: str, user_id: str, use_gemini: bool, tier: str) -> Dict[str, Any]: ...  # ValueError for unusable input

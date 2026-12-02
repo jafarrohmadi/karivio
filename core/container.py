@@ -25,7 +25,7 @@ from application.usecases.bot.bot import (
     VerifyPortalTrial,
 )
 from application.usecases.health import CheckReadiness
-from application.usecases.forms.apply_assist import AutofillFromLink, DraftApplicationEmail, RecordEmailApplication
+from application.usecases.forms.apply_assist import AutofillFromLink, DraftApplicationEmail, DraftCoverLetter, RecordEmailApplication
 from application.usecases.forms.cv import (
     ActivateCvVariant,
     DeleteCvVariant,
@@ -92,6 +92,7 @@ from infrastructure.adapters.bot import (
     ThreadRunner,
 )
 from infrastructure.adapters.forms import (
+    AiCoverLetterWriter,
     AtsCvEngine,
     AtsLinkAutofill,
     ChromiumPdfRenderer,
@@ -433,6 +434,10 @@ def autofill_link_usecase() -> AutofillFromLink:
 
 def draft_email_usecase() -> DraftApplicationEmail:
     return DraftApplicationEmail(_doc_profiles(), GmailEmailDrafter(), ConfigOrEnvKeys())
+
+
+def draft_cover_letter_usecase() -> DraftCoverLetter:
+    return DraftCoverLetter(_doc_profiles(), AiCoverLetterWriter(), ConfigOrEnvKeys(), MiddlewareRateLimiter())
 
 
 def record_email_usecase() -> RecordEmailApplication:

@@ -139,6 +139,7 @@ Seluruh state aplikasi disimpan secara persisten di **PostgreSQL 18** (database:
 
 ### 4.4 Pengisi Formulir Instan (Link ATS & Excel HRD)
 - `POST /api/links/autofill` — Menerima URL lowongan (*Greenhouse, Lever, Workday, Google Forms, dll.*), memvalidasi keamanan URL terhadap SSRF, mendeteksi metadata perusahaan/posisi, memetakan 18 field + jawaban kuesioner AI, dan otomatis mencatatnya ke `applied_jobs` dengan status awal `DRAFT`.
+- `POST /api/cover-letter/draft` — Menyusun cover letter untuk satu lowongan dari deskripsi yang ditempel (`core/cover_letter.py`). Paket dengan `can_gemini_ai` memakai Gemini untuk menulis isi surat; paket lain dan semua kegagalan memakai penyusun lokal dari data profil. Salam, penutup, dan tanda tangan selalu disusun lokal, email dan nomor HP tidak dikirim ke Gemini, dan teks AI ditolak bila memuat placeholder, angka di luar profil/lowongan, atau panjang tak wajar. Dibatasi 10 permintaan per 5 menit per pengguna.
 - `POST /api/forms/fill-excel` & `POST /api/forms/fill-sample` — Mengisi berkas `.xlsx` HRD secara otomatis menggunakan profil kandidat aktif.
 - `GET /api/forms/download/{filename}` — Mengunduh hasil berkas Excel terisi dengan validasi anti-*Path Traversal*.
 

@@ -18,6 +18,7 @@ import urllib.request
 from typing import Dict, Any, List, Optional
 
 from core.ai_drafter import generate_ai_draft_answer
+from core.cover_letter import build_local_cover_letter
 
 
 def validate_safe_external_url(url: str) -> str:
@@ -305,18 +306,7 @@ def autofill_from_job_link(
         {"section": "Jawaban Kuesioner ATS (AI)", "label": q4, "value": ans4},
     ]
 
-    edu_sentence = f"lulusan {degree} {major} dari {school}" if school != "-" else f"profesional di bidang {headline}"
-    cover_letter = f"""Yth. Tim Rekrutmen / Talent Acquisition {meta['company']},
-
-Melalui formulir rekrutmen resmi ({meta['ats_name']}) ini, saya {full_name} mengajukan lamaran untuk posisi {meta['title']} di {meta['company']}.
-
-Saya merupakan {edu_sentence} dengan kompetensi utama meliputi {skills_str}. Saya memiliki komitmen tinggi untuk memberikan kontribusi terbaik sesuai kebutuhan tim di {meta['company']}.
-
-Besar harapan saya untuk dapat berdiskusi lebih lanjut pada tahap wawancara mengenai kontribusi yang dapat saya berikan bagi tim {meta['company']}.
-
-Hormat saya,
-{full_name}
-{phone} | {email}"""
+    cover_letter = build_local_cover_letter(profile, meta["title"], meta["company"], "", "id")
 
     return {
         "meta": meta,

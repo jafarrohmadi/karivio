@@ -10,14 +10,15 @@ from application.usecases.forms.apply_assist import (
     AutofillCommand,
     AutofillFromLink,
     DraftApplicationEmail,
+    DraftCoverLetter,
     RecordEmailApplication,
 )
 from core.authz import require_user
-from core.container import autofill_link_usecase, draft_email_usecase, record_email_usecase
+from core.container import autofill_link_usecase, draft_cover_letter_usecase, draft_email_usecase, record_email_usecase
 from core.deps import get_active_vault_key, get_current_user
 from domain.exceptions import DomainError
 from handlers.error_mapping import http_error
-from schemas.forms import AutofillLinkRequest, DraftEmailRequest, RecordEmailSentRequest
+from schemas.forms import AutofillLinkRequest, CoverLetterRequest, DraftEmailRequest, RecordEmailSentRequest
 
 router = APIRouter(tags=["apply-assist"])
 
@@ -54,6 +55,18 @@ def api_draft_email_apply(payload: DraftEmailRequest, request: Request, usecase:
     except DomainError as exc:
         raise http_error(exc)
     return {"status": "success", "draft": draft}
+
+
+@router.post("/api/cover-letter/draft")
+def api_draft_cover_letter(payload: CoverLetterRequest, request: Request, usecase: DraftCoverLetter = Depends(draft_cover_letter_usecase)):
+    """Cover letter for one job post (pasted description). Gemini writes the body on plans that include it."""
+    user = require_user(get_current_user(request))
+    try:
+        result = usecase.execute(user, get_active_vault_key(user, request), payload.job_text, payload.title,
+                                 payload.company, payload.language)
+    except DomainError as exc:
+        raise http_error(exc)
+    return {"status": "success", **result}
 
 
 @router.post("/api/email/record-sent")
