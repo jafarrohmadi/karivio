@@ -22,6 +22,7 @@ from application.usecases.bot.bot import (
     UpdateSafety,
     VerifyPortalTrial,
 )
+from application.usecases.health import CheckReadiness
 from application.usecases.forms.apply_assist import AutofillFromLink, DraftApplicationEmail, RecordEmailApplication
 from application.usecases.forms.cv import (
     ActivateCvVariant,
@@ -442,3 +443,8 @@ def draft_email_usecase() -> DraftApplicationEmail:
 
 def record_email_usecase() -> RecordEmailApplication:
     return RecordEmailApplication(_applications(), _activity())
+
+
+# ---- health -----------------------------------------------------------------------------------
+def readiness_usecase() -> CheckReadiness:
+    return CheckReadiness(db)

@@ -9,11 +9,13 @@ import json
 import os
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from core.config import settings
-from core.database import BASE_DIR, db
+from application.usecases.auth.account import RevokeSessions
+from core.container import revoke_sessions_usecase
+from core.database import BASE_DIR
 from core.deps import _maybe_reload, get_current_user, unlocked_vault_keys
 
 router = APIRouter(tags=["pages"])
@@ -73,13 +75,11 @@ def serve_reset_password(token: str = ""):
 
 
 @router.get("/logout")
-def serve_logout(request: Request):
+def serve_logout(request: Request, usecase: RevokeSessions = Depends(revoke_sessions_usecase)):
     user = get_current_user(request)
     if user and user.get("id"):
         unlocked_vault_keys.pop(user["id"], None)
-    token = request.cookies.get("karivio_session")
-    if token:
-        db.sessions.delete_session(token)
+    usecase.execute([request.cookies.get("karivio_session")])
     res = RedirectResponse(url="/login", status_code=303)
     res.delete_cookie(key="karivio_session")
     return res

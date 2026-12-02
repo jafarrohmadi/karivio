@@ -7,9 +7,10 @@ Endpoint observability standar produksi:
 """
 
 from datetime import datetime
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from core.config import settings
-from core.database import db
+from application.usecases.health import CheckReadiness
+from core.container import readiness_usecase
 
 router = APIRouter(tags=["Observability"])
 
@@ -25,14 +26,12 @@ def healthz():
 
 
 @router.get("/readyz")
-def readyz():
-    try:
-        if not db.ping():
-            raise RuntimeError("Empty DB response")
-    except Exception as exc:
+def readyz(usecase: CheckReadiness = Depends(readiness_usecase)):
+    # Public endpoint: never echo the database error back to the caller.
+    if not usecase.execute():
         raise HTTPException(
             status_code=503,
-            detail={"status": "unhealthy", "database": "down", "error": str(exc)},
+            detail={"status": "unhealthy", "database": "down", "error": "database unreachable"},
         )
     return {
         "status": "ready",
