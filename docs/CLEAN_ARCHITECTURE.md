@@ -29,13 +29,13 @@ Kunci API, jam, dan generator ID dikirim sebagai parameter atau port.
 | Peran | Berkas |
 | :--- | :--- |
 | Entity | `domain/entities/payment.py` |
-| Aturan murni | `domain/billing.py`, `domain/auth.py`, `domain/tracker.py`, `domain/admin.py`, `domain/career_guard.py` |
+| Aturan murni | `domain/billing.py`, `domain/auth.py`, `domain/tracker.py`, `domain/admin.py`, `domain/profile.py`, `domain/vault.py`, `domain/career_guard.py` |
 | Error domain | `domain/exceptions.py` |
 | Port | `application/interfaces/billing.py` |
 | Use case | `application/usecases/billing/{create_payment_order,list_payments,activate_trial}.py` |
 | Adapter | `infrastructure/adapters/billing.py` |
 | Wiring | `core/container.py` |
-| Controller | `routers/billing.py`, `routers/auth.py`, `routers/tracker.py`, `routers/admin.py` (cek admin bersama di `routers/dependencies.py`; status code lewat `routers/error_mapping.py`) |
+| Controller | `routers/billing.py`, `routers/auth.py`, `routers/tracker.py`, `routers/admin.py`, `routers/profile.py` (cek admin bersama di `routers/dependencies.py`; status code lewat `routers/error_mapping.py`) |
 | Tes | `tests/unit/billing/` (fake repository, tanpa DB) |
 
 ## Langkah memigrasi fitur berikutnya
@@ -60,4 +60,5 @@ Kunci API, jam, dan generator ID dikirim sebagai parameter atau port.
 | auth (login, register, reset password, hapus akun, referral) | selesai |
 | tracker (bank Q&A, CRM lamaran, draf AI, sync pesan HRD, ekspor) | selesai |
 | admin (overview, konfirmasi/tolak pembayaran, ubah tier) | selesai |
-| bot, forms_ai, profile | belum, masih memakai `schemas` + `services` + `repositories` |
+| profile (profil, vault PIN, impor CV, AI settings) | selesai |
+| bot, forms_ai | belum, masih memakai `schemas` + `services` + `repositories` |

@@ -11,6 +11,15 @@ from application.usecases.auth.register import Register
 from application.usecases.billing.activate_trial import ActivateTrial
 from application.usecases.billing.create_payment_order import CreatePaymentOrder
 from application.usecases.billing.list_payments import ListPayments
+from application.usecases.profile.import_cv import ImportCv
+from application.usecases.profile.profile import (
+    DescribeActiveProfile,
+    GetAiSettings,
+    GetProfile,
+    LockVault,
+    SaveProfile,
+    UnlockVault,
+)
 from application.usecases.tracker.ai import DraftAnswer, SyncHrMessage
 from application.usecases.tracker.applications import (
     CheckJobApplied,
@@ -33,6 +42,7 @@ from application.usecases.tracker.qa_bank import (
 from core.authz import normalize_tier
 from core.auth import calculate_unique_code, generate_invoice_no, generate_session_token
 from core.database import db
+from core.deps import CONFIG_PATH, OUTPUT_DIR, _profile_store, unlocked_vault_keys
 from infrastructure.adapters.admin import SqlAdminPayments, SqlAdminUsers
 from infrastructure.adapters.auth import (
     CandidateProfileInitializer,
@@ -43,6 +53,15 @@ from infrastructure.adapters.auth import (
     SqlSessionRepository,
     SqlStarterAnswers,
     SqlUserRepository,
+)
+from infrastructure.adapters.profile import (
+    AuthVaultCrypto,
+    CvParserDocuments,
+    DictKeyring,
+    JsonConfigStore,
+    OutputDirFiles,
+    PlaywrightAtsCvPdf,
+    SqlCandidateRecords,
 )
 from infrastructure.adapters.tracker import (
     DecryptingCandidateProfiles,
@@ -216,3 +235,34 @@ def reject_payment_usecase() -> RejectPayment:
 
 def set_user_tier_usecase() -> SetUserTier:
     return SetUserTier(SqlAdminUsers(db.users), SqlActivityLog(db.activity), normalize_tier)
+
+
+# ---- profile ----------------------------------------------------------------------------------
+def get_profile_usecase() -> GetProfile:
+    return GetProfile(_profile_store)
+
+
+def save_profile_usecase() -> SaveProfile:
+    return SaveProfile(_profile_store, DictKeyring(unlocked_vault_keys), JsonConfigStore(CONFIG_PATH), SqlActivityLog(db.activity))
+
+
+def unlock_vault_usecase() -> UnlockVault:
+    return UnlockVault(_profile_store, DictKeyring(unlocked_vault_keys), SqlCandidateRecords(db.profiles),
+                       AuthVaultCrypto(), SqlActivityLog(db.activity))
+
+
+def lock_vault_usecase() -> LockVault:
+    return LockVault(_profile_store, DictKeyring(unlocked_vault_keys))
+
+
+def active_profile_usecase() -> DescribeActiveProfile:
+    return DescribeActiveProfile(_profile_store)
+
+
+def ai_settings_usecase() -> GetAiSettings:
+    return GetAiSettings(JsonConfigStore(CONFIG_PATH))
+
+
+def import_cv_usecase() -> ImportCv:
+    return ImportCv(_profile_store, CvParserDocuments(), PlaywrightAtsCvPdf(),
+                    OutputDirFiles(OUTPUT_DIR, db.generated_forms), SqlActivityLog(db.activity))

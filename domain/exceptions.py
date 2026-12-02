@@ -83,3 +83,12 @@ class ValidationFailedError(DomainError):
 
 class OffTopicRequestError(DomainError):
     pass
+
+
+# ---- profile vault ------------------------------------------------------------------------------
+class VaultLockedError(DomainError):
+    """Personal data cannot be read or written without the user's vault PIN (HTTP 423)."""
+
+
+class WrongVaultPinError(DomainError):
+    pass

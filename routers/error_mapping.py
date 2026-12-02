@@ -9,6 +9,8 @@ from domain import exceptions as e
 
 _STATUS = {
     e.NotFoundError: 404,
+    e.VaultLockedError: 423,
+    e.WrongVaultPinError: 403,
     e.TooManyPendingInvoicesError: 429,
     e.RateLimitedError: 429,
     e.InvalidCredentialsError: 401,
