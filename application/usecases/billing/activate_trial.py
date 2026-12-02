@@ -4,7 +4,8 @@ One-time free trial: 7 days, or 10 days when the user signed up through a referr
 """
 from dataclasses import dataclass
 
-from application.interfaces.billing import ActivityLog, TrialRepository
+from application.interfaces.billing import TrialRepository
+from application.interfaces.common import ActivityLog
 from domain.exceptions import TrialNotEligibleError
 
 DEFAULT_TRIAL_DAYS = 7

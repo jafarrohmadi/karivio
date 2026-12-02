@@ -6,7 +6,8 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Callable
 
-from application.interfaces.billing import ActivityLog, PaymentRepository
+from application.interfaces.billing import PaymentRepository
+from application.interfaces.common import ActivityLog
 from domain.billing import MAX_PENDING_INVOICES, PlanQuote, quote_plan
 from domain.entities.payment import Payment
 from domain.exceptions import TooManyPendingInvoicesError

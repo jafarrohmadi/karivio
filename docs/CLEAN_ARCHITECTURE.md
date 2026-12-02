@@ -35,7 +35,7 @@ Kunci API, jam, dan generator ID dikirim sebagai parameter atau port.
 | Use case | `application/usecases/billing/{create_payment_order,list_payments,activate_trial}.py` |
 | Adapter | `infrastructure/adapters/billing.py` |
 | Wiring | `core/container.py` |
-| Controller | `routers/billing.py` |
+| Controller | `routers/billing.py`, `routers/auth.py` (status code lewat `routers/error_mapping.py`) |
 | Tes | `tests/unit/billing/` (fake repository, tanpa DB) |
 
 ## Langkah memigrasi fitur berikutnya
@@ -57,4 +57,5 @@ Kunci API, jam, dan generator ID dikirim sebagai parameter atau port.
 | Fitur | Status |
 | :--- | :--- |
 | billing | selesai (contoh acuan) |
-| auth, tracker, bot, forms_ai, profile, admin | belum, masih memakai `schemas` + `services` + `repositories` |
+| auth (login, register, reset password, hapus akun, referral) | selesai |
+| tracker, bot, forms_ai, profile, admin | belum, masih memakai `schemas` + `services` + `repositories` |

@@ -4,7 +4,7 @@ routers/billing.py
 Billing controller: maps HTTP to use cases and domain errors to status codes.
 Pricing rules live in domain/billing.py, orchestration in application/usecases/billing/.
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 
 from application.usecases.billing.activate_trial import ActivateTrial, ActivateTrialCommand
 from application.usecases.billing.create_payment_order import CreatePaymentOrder, CreatePaymentOrderCommand
@@ -13,30 +13,11 @@ from core.authz import get_tier_policy, require_user
 from core.container import activate_trial_usecase, create_payment_order_usecase, list_payments_usecase
 from core.deps import get_current_user
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
-from domain.exceptions import (
-    DomainError,
-    DowngradeNotAllowedError,
-    InvalidPlanError,
-    PlanAlreadyActiveError,
-    TooManyPendingInvoicesError,
-    TrialNotEligibleError,
-)
+from domain.exceptions import DomainError
+from routers.error_mapping import http_error
 from schemas.billing import CreatePaymentRequest
 
 router = APIRouter(tags=["billing"])
-
-_STATUS_BY_ERROR = {
-    InvalidPlanError: 400,
-    DowngradeNotAllowedError: 400,
-    PlanAlreadyActiveError: 400,
-    TooManyPendingInvoicesError: 429,
-    TrialNotEligibleError: 400,
-}
-
-
-def _http_error(exc: DomainError) -> HTTPException:
-    return HTTPException(status_code=_STATUS_BY_ERROR.get(type(exc), 400), detail=exc.message)
-
 
 @router.post("/api/payments/create")
 def api_create_payment_order(
@@ -63,7 +44,7 @@ def api_create_payment_order(
             current_tier=get_tier_policy(user).get("tier", "UNPAID"),
         ))
     except DomainError as exc:
-        raise _http_error(exc)
+        raise http_error(exc)
 
     quote = result.quote
     order = result.order.to_dict()
@@ -105,7 +86,7 @@ def api_activate_free_trial(request: Request, usecase: ActivateTrial = Depends(a
             is_referred=bool((user.get("referred_by") or "").strip()),
         ))
     except DomainError as exc:
-        raise _http_error(exc)
+        raise http_error(exc)
 
     bonus_note = " (Bonus +3 Hari karena mendaftar lewat link Referral!)" if result.is_referred else ""
     return {

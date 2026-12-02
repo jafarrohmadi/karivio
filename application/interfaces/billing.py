@@ -13,9 +13,5 @@ class PaymentRepository(Protocol):
     def list_for_user(self, user_id: str, limit: int) -> List[Payment]: ...
 
 
-class ActivityLog(Protocol):
-    def record(self, source: str, event_type: str, message: str, user_id: str = ...) -> None: ...
-
-
 class TrialRepository(Protocol):
     def activate(self, user_id: str, days: int, whatsapp: str) -> Dict[str, Any]: ...

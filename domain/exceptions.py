@@ -29,3 +29,44 @@ class TooManyPendingInvoicesError(DomainError):
 
 class TrialNotEligibleError(DomainError):
     pass
+
+
+# ---- authentication / account ------------------------------------------------------------------
+class MissingCredentialsError(DomainError):
+    pass
+
+
+class InvalidCredentialsError(DomainError):
+    pass
+
+
+class RateLimitedError(DomainError):
+    pass
+
+
+class MissingFieldsError(DomainError):
+    pass
+
+
+class WeakPasswordError(DomainError):
+    pass
+
+
+class EmailAlreadyRegisteredError(DomainError):
+    pass
+
+
+class RegistrationFailedError(DomainError):
+    pass
+
+
+class InvalidEmailError(DomainError):
+    pass
+
+
+class InvalidResetTokenError(DomainError):
+    pass
+
+
+class WrongPasswordError(DomainError):
+    pass
