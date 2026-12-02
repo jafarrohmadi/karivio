@@ -19,6 +19,7 @@ from application.usecases.forms.cv import (
     TailorCv,
     UpsertCvVariant,
 )
+from application.usecases.forms.pdf_publisher import PublishPdf
 from application.usecases.forms.files import DownloadForm, FillExcelForm, FillSampleForm, ListForms
 from application.usecases.forms.interview import EvaluateInterviewAnswer, GenerateInterviewPrep
 from application.usecases.forms.jobs import DiscoverJobs, ScoreJobMatch
@@ -267,7 +268,8 @@ class FakeRenderer:
 def make_export(renderer=None, forms=None, limiter=None, files=None, engine=None):
     parts = dict(profiles=FakeProfiles(), engine=engine or FakeCvEngine(), renderer=renderer or FakeRenderer(), files=files or FakeFiles(),
                  forms=forms or FakeForms(), limiter=limiter or FakeLimiter())
-    return ExportCvPdf(parts["profiles"], parts["engine"], parts["renderer"], parts["files"], parts["forms"], parts["limiter"], now=NOW), parts
+    publisher = PublishPdf(parts["renderer"], parts["files"], parts["forms"], now=NOW)
+    return ExportCvPdf(parts["profiles"], parts["engine"], publisher, parts["limiter"]), parts
 
 
 def test_export_renders_names_and_records_the_pdf():
@@ -317,7 +319,7 @@ def test_tailor_cv_only_passes_the_ai_key_to_plans_with_ai():
 def test_quick_tailor_exports_and_returns_the_pdf_inline():
     files = FakeFiles()
     engine, renderer = FakeCvEngine(), FakeRenderer()
-    export = ExportCvPdf(FakeProfiles(), engine, renderer, files, FakeForms(), FakeLimiter(), now=NOW)
+    export = ExportCvPdf(FakeProfiles(), engine, PublishPdf(renderer, files, FakeForms(), now=NOW), FakeLimiter())
     files.disk["/out/CV_ATS_Budi_Santoso_20300102_030405.pdf"] = b"%PDF-bytes"
     res = QuickTailorPdf(FakeProfiles(), engine, export, files).execute(PRO, "Staff", "PT A", "JD", "")
     assert res.filename == "CV_ATS_Budi_Santoso_20300102_030405.pdf" and res.match_score == 77 and len(res.matched_keywords) == 8
@@ -595,5 +597,5 @@ def test_quick_tailor_reports_the_score_the_engine_actually_returns():
         def tailor(self, *a, **k):
             return {"tailored": {}, "after_score": 64, "matched_keywords": ["Excel"]}
     files, engine = FakeFiles(), ScoringEngine()
-    export = ExportCvPdf(FakeProfiles(), engine, FakeRenderer(), files, FakeForms(), FakeLimiter(), now=NOW)
+    export = ExportCvPdf(FakeProfiles(), engine, PublishPdf(FakeRenderer(), files, FakeForms(), now=NOW), FakeLimiter())
     assert QuickTailorPdf(FakeProfiles(), engine, export, files).execute(PRO, "Staff", "", "", "").match_score == 64

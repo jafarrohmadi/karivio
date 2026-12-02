@@ -4,7 +4,9 @@ from application.usecases.auth.account import DeleteAccount, RevokeSessions
 from domain.auth import anonymous_reference
 from application.usecases.auth.login import Login, LoginCommand
 from application.usecases.auth.password_reset import RequestPasswordReset, ResetPassword
+from application.usecases.auth.onboarding import OnboardNewAccount
 from application.usecases.auth.register import Register, RegisterCommand
+from application.usecases.auth.session_issuer import SessionIssuer
 from domain.entities.user import User
 from domain.exceptions import (
     EmailAlreadyRegisteredError,
@@ -38,7 +40,8 @@ from tests.unit.auth.fakes import (
 def make_login(users=None, throttle=None):
     users = users or FakeUsers([make_user()])
     parts = dict(users=users, sessions=FakeSessions(), throttle=throttle or FakeThrottle(), activity=FakeActivity())
-    uc = Login(parts["users"], parts["sessions"], FakeHasher(), parts["throttle"], parts["activity"], lambda: "tok123", lambda: FIXED_NOW)
+    uc = Login(parts["users"], FakeHasher(), parts["throttle"], SessionIssuer(parts["sessions"], lambda: "tok123", lambda: FIXED_NOW),
+               parts["activity"])
     return uc, parts
 
 
@@ -87,8 +90,9 @@ def test_failed_attempts_are_not_counted_when_the_password_is_right():
 def make_register(users=None, referrals=None):
     parts = dict(users=users or FakeUsers(), sessions=FakeSessions(), profiles=FakeProfiles(), starters=FakeStarters(),
                  referrals=referrals or FakeReferrals(), activity=FakeActivity())
-    uc = Register(parts["users"], parts["sessions"], FakeHasher(), parts["profiles"], parts["starters"], parts["referrals"],
-                  parts["activity"], lambda: "tok_new", lambda: "usr_new1", lambda: FIXED_NOW)
+    uc = Register(parts["users"], FakeHasher(), OnboardNewAccount(parts["profiles"], parts["starters"], parts["referrals"]),
+                  SessionIssuer(parts["sessions"], lambda: "tok_new", lambda: FIXED_NOW), parts["activity"],
+                  new_user_id=lambda: "usr_new1")
     return uc, parts
 
 

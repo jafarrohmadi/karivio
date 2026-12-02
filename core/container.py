@@ -6,8 +6,10 @@ FastAPI's Depends(...); tests build the same use cases with in-memory fakes inst
 from application.usecases.admin.console import ConfirmPayment, GetAdminOverview, RejectPayment, SetUserTier
 from application.usecases.auth.account import DeleteAccount, GetReferralSummary, RevokeSessions
 from application.usecases.auth.login import Login
+from application.usecases.auth.onboarding import OnboardNewAccount
 from application.usecases.auth.password_reset import RequestPasswordReset, ResetPassword
 from application.usecases.auth.register import Register
+from application.usecases.auth.session_issuer import SessionIssuer
 from application.usecases.billing.activate_trial import ActivateTrial
 from application.usecases.billing.create_payment_order import CreatePaymentOrder
 from application.usecases.billing.list_payments import ListPayments
@@ -34,6 +36,7 @@ from application.usecases.forms.cv import (
     TailorCv,
     UpsertCvVariant,
 )
+from application.usecases.forms.pdf_publisher import PublishPdf
 from application.usecases.forms.files import DownloadForm, FillExcelForm, FillSampleForm, ListForms
 from application.usecases.forms.interview import EvaluateInterviewAnswer, GenerateInterviewPrep
 from application.usecases.forms.jobs import DiscoverJobs, ScoreJobMatch
@@ -142,28 +145,18 @@ def activate_trial_usecase() -> ActivateTrial:
 
 
 # ---- authentication ---------------------------------------------------------------------------
+def _session_issuer() -> SessionIssuer:
+    return SessionIssuer(SqlSessionRepository(db.sessions), generate_session_token)
+
+
 def login_usecase() -> Login:
-    return Login(
-        users=SqlUserRepository(db.users),
-        sessions=SqlSessionRepository(db.sessions),
-        hasher=Pbkdf2PasswordHasher(),
-        throttle=InMemoryLoginThrottle(),
-        activity=SqlActivityLog(db.activity),
-        new_token=generate_session_token,
-    )
+    return Login(SqlUserRepository(db.users), Pbkdf2PasswordHasher(), InMemoryLoginThrottle(), _session_issuer(),
+                 SqlActivityLog(db.activity))
 
 
 def register_usecase() -> Register:
-    return Register(
-        users=SqlUserRepository(db.users),
-        sessions=SqlSessionRepository(db.sessions),
-        hasher=Pbkdf2PasswordHasher(),
-        profiles=CandidateProfileInitializer(),
-        starters=SqlStarterAnswers(db.qa),
-        referrals=SqlReferralRepository(db.referrals),
-        activity=SqlActivityLog(db.activity),
-        new_token=generate_session_token,
-    )
+    onboarding = OnboardNewAccount(CandidateProfileInitializer(), SqlStarterAnswers(db.qa), SqlReferralRepository(db.referrals))
+    return Register(SqlUserRepository(db.users), Pbkdf2PasswordHasher(), onboarding, _session_issuer(), SqlActivityLog(db.activity))
 
 
 def revoke_sessions_usecase() -> RevokeSessions:
@@ -390,7 +383,8 @@ def tailor_cv_usecase() -> TailorCv:
 
 
 def export_cv_pdf_usecase() -> ExportCvPdf:
-    return ExportCvPdf(_doc_profiles(), AtsCvEngine(), ChromiumPdfRenderer(), _form_files(), _generated_forms(), MiddlewareRateLimiter())
+    publisher = PublishPdf(ChromiumPdfRenderer(), _form_files(), _generated_forms())
+    return ExportCvPdf(_doc_profiles(), AtsCvEngine(), publisher, MiddlewareRateLimiter())
 
 
 def quick_tailor_usecase() -> QuickTailorPdf:

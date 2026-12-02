@@ -5,8 +5,7 @@ CV tailoring, ATS PDF export, one-click tailor, latest PDF, and multi-CV variant
 import base64
 import logging
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from application.interfaces.forms import (
     AiKeys,
@@ -15,12 +14,11 @@ from application.interfaces.forms import (
     DocumentProfiles,
     FormFiles,
     GeneratedForms,
-    PdfRenderer,
     RateLimiter,
 )
+from application.usecases.forms.pdf_publisher import ExportedPdf, PublishPdf
 from domain.entitlements import ensure_feature, get_tier_policy
 from domain.exceptions import FeatureNotInPlanError, NotFoundError, ServiceFailureError, ValidationFailedError
-from domain.forms import ats_pdf_name
 
 log = logging.getLogger(__name__)
 
@@ -43,23 +41,14 @@ class TailorCv:
                 "preview_html": self._engine.render_html(profile, result["tailored"], template)}
 
 
-@dataclass(frozen=True)
-class ExportedPdf:
-    filename: str
-    path: str
-
-
 class ExportCvPdf:
-    def __init__(self, profiles: DocumentProfiles, engine: CvEngine, renderer: PdfRenderer, files: FormFiles,
-                 forms: GeneratedForms, limiter: RateLimiter, now: Callable[[], datetime] = datetime.now,
-                 feature_name: str = "Ekspor PDF CV ATS"):
-        self._profiles, self._engine, self._renderer, self._files, self._forms = profiles, engine, renderer, files, forms
-        self._limiter, self._now, self._feature_name = limiter, now, feature_name
+    def __init__(self, profiles: DocumentProfiles, engine: CvEngine, publisher: PublishPdf, limiter: RateLimiter):
+        self._profiles, self._engine, self._publisher, self._limiter = profiles, engine, publisher, limiter
 
     def execute(self, user: Mapping[str, Any], template: str = "", tailored: Optional[Dict[str, Any]] = None,
                 job_title: str = "", company: str = "", job_description: str = "",
                 extra_keywords: Optional[List[str]] = None) -> ExportedPdf:
-        ensure_feature(get_tier_policy(user), "can_export_pdf", self._feature_name)
+        ensure_feature(get_tier_policy(user), "can_export_pdf", "Ekspor PDF CV ATS")
         uid = user["id"]
         self._limiter.hit("pdf_export", uid, limit=10, window_sec=300,
                           message="Batas ekspor PDF sementara tercapai (maks 10x per 5 menit). Mohon tunggu sebentar.")
@@ -70,18 +59,7 @@ class ExportCvPdf:
                                            extra_keywords or [], None)["tailored"]
         html = self._engine.render_html(profile, tailored, template)
         name = (profile.get("personal_info", {}) or {}).get("full_name") or profile.get("full_name") or user.get("full_name") or "Kandidat"
-        filename = ats_pdf_name(name, self._now().strftime("%Y%m%d_%H%M%S"))
-        path = self._files.output_path(filename)
-        try:
-            self._renderer.render(html, path)
-        except Exception:
-            log.exception("ATS PDF render failed")
-            raise ServiceFailureError("Gagal merender PDF ATS. Silakan coba lagi.")
-        try:  # ownership record keeps the file protected by the anti-IDOR download check
-            self._forms.record(uid, f"CV_ATS_{template}.pdf", filename, path, 0, [])
-        except Exception:
-            log.exception("could not record PDF ownership")
-        return ExportedPdf(filename, path)
+        return self._publisher.execute(uid, html, name, f"CV_ATS_{template}.pdf")
 
 
 @dataclass(frozen=True)

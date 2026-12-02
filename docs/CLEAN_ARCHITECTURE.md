@@ -90,3 +90,9 @@ Semua fitur sudah dimigrasi. Catatan pembagian peran folder lama:
 - `requirements.txt` berisi batas minimum; `requirements.lock` mengunci semua paket ke versi yang sudah teruji.
   Docker dan CI memasang dari `requirements.lock`. Setelah mengubah `requirements.txt`, buat ulang dengan:
   `uv pip compile requirements.txt --python-version 3.11 --python-platform x86_64-unknown-linux-gnu -o requirements.lock`
+
+## Kolaborator yang dipakai bersama
+
+- `application/usecases/auth/session_issuer.py` (`SessionIssuer`): satu-satunya tempat yang membuat token sesi 30 hari; dipakai `Login` dan `Register`.
+- `application/usecases/auth/onboarding.py` (`OnboardNewAccount`): profil kosong, jawaban Q&A awal, kode referral, dan kredit pengundang untuk akun baru.
+- `application/usecases/forms/pdf_publisher.py` (`PublishPdf`): render HTML ke PDF di folder output dan catat pemiliknya (dasar cek anti-IDOR unduhan).
