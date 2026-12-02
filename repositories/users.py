@@ -47,6 +47,7 @@ class UserRepository:
             cur.execute("UPDATE users SET tier = %s, status = %s WHERE id = %s", (tier, status, user_id))
             return True
 
+    @staticmethod
     def _normalize_wa(raw: str) -> str:
         digits = "".join(ch for ch in str(raw or "") if ch.isdigit())
         if digits.startswith("0"):

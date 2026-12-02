@@ -1,9 +1,9 @@
 """
 Repository integration tests run against the local PostgreSQL configured for the app.
-They create a throw-away user (unique id) and delete it afterwards.
-Skipped automatically when the database is unreachable.
+They create throw-away users (unique ids) and delete them, plus any trial claims and
+password resets they created, afterwards. Skipped when the database is unreachable.
 """
-import time
+import random
 import uuid
 
 import pytest
@@ -21,8 +21,27 @@ def db():
 
 
 @pytest.fixture()
-def uid(db):
-    user_id = f"usr_it_{uuid.uuid4().hex[:10]}"
-    db.users.create_user(user_id, f"{user_id}@karivio.test", "IT User", "hash", whatsapp="081200000" + str(int(time.time()) % 1000).zfill(3), tier="STANDAR")
-    yield user_id
-    db.users.delete_user_account_and_data(user_id)
+def make_user(db):
+    created = []
+
+    def _make(tier="STANDAR", whatsapp=None, referred_by=None):
+        user_id = f"usr_it_{uuid.uuid4().hex[:10]}"
+        wa = whatsapp if whatsapp is not None else "08" + "".join(str(random.randint(0, 9)) for _ in range(10))
+        db.users.create_user(user_id, f"{user_id}@karivio.test", "IT User", "hash", whatsapp=wa, tier=tier)
+        if referred_by:
+            with db.get_conn() as conn:
+                conn.execute("UPDATE users SET referred_by = %s WHERE id = %s", (referred_by, user_id))
+        created.append(user_id)
+        return user_id
+
+    yield _make
+    for user_id in created:
+        with db.get_conn() as conn:
+            conn.execute("DELETE FROM trial_claims WHERE user_id = %s", (user_id,))
+            conn.execute("DELETE FROM password_resets WHERE user_id = %s", (user_id,))
+        db.users.delete_user_account_and_data(user_id)
+
+
+@pytest.fixture()
+def uid(make_user):
+    return make_user()
