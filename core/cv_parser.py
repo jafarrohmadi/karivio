@@ -11,6 +11,9 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 from typing import Any, Dict, Optional
+import logging
+
+log = logging.getLogger(__name__)
 
 
 def extract_text_from_cv_bytes(data: bytes, filename: str) -> str:
@@ -193,7 +196,7 @@ def parse_cv_to_profile(
                             base["target_keywords"] = [str(k).strip() for k in parsed["target_keywords"][:6] if str(k).strip()]
                         ai_powered = True
         except Exception as e:
-            print(f"[CV Parser Gemini fallback] {e}")
+            log.warning("CV parser Gemini fallback: %s", e)
 
     base["ai_powered"] = ai_powered
     return base

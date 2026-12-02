@@ -20,6 +20,9 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
 from core.database import db
+import logging
+
+log = logging.getLogger(__name__)
 
 DEMO_PROFILE = {
     "personal_info": {
@@ -277,33 +280,33 @@ PENDING_QUESTIONS_DATA = [
 ]
 
 def seed_all(reset: bool = True):
-    print("Initializing Database Schema...")
+    log.info("Initializing Database Schema...")
     db.init_schema()
     now = datetime.now()
 
     with db.get_conn() as conn:
         if reset:
-            print("Resetting demo table data for usr_demo...")
+            log.info("Resetting demo table data for usr_demo...")
             conn.execute("DELETE FROM applied_jobs WHERE user_id = 'usr_demo'")
             conn.execute("DELETE FROM pending_questions WHERE user_id = 'usr_demo'")
             conn.execute("DELETE FROM qa_bank WHERE user_id = 'usr_demo'")
             conn.execute("DELETE FROM activity_logs WHERE user_id = 'usr_demo'")
 
     # 1. Seed Candidate Profile
-    print("Seeding Candidate Profile (Alex Morgan)...")
+    log.info("Seeding Candidate Profile (Alex Morgan)...")
     db.profiles.save_candidate_profile("demo", DEMO_PROFILE)
     db.profiles.save_candidate_profile("usr_demo", DEMO_PROFILE)
 
     # 2. Seed QA Bank
-    print("Seeding QA Bank...")
+    log.info("Seeding QA Bank...")
     for q in QA_SEED_DATA:
         db.qa.add_qa(question=q["question"], answer=q["answer"], category=q["category"])
 
     # 3. Seed Sample Applied Jobs
-    print("Seeding sample applied jobs for demo user...")
+    log.info("Seeding sample applied jobs for demo user...")
 
     # 4. Seed Pending Questions
-    print("Seeding Pending Questions...")
+    log.info("Seeding Pending Questions...")
     for pq in PENDING_QUESTIONS_DATA:
         created_at = (now - timedelta(hours=random.randint(2, 18))).isoformat()
         answered_at = (now - timedelta(hours=1)).isoformat() if pq["status"] == "ANSWERED" else None
@@ -320,7 +323,7 @@ def seed_all(reset: bool = True):
             ))
 
     # 5. Seed Activity Logs
-    print("Seeding Activity Logs...")
+    log.info("Seeding Activity Logs...")
     initial_logs = [
         ("extension", "APPLY_SUCCESS", "Berhasil mengirim lamaran otomatis untuk Finance Staff di PT Astra International Tbk via Jobstreet"),
         ("extension", "APPLY_SUCCESS", "Autofill form lowongan Tax & Compliance Officer di Bank BCA selesai tanpa kendala"),
@@ -332,7 +335,7 @@ def seed_all(reset: bool = True):
         db.activity.log_activity(source=src, event_type=evt, message=msg)
 
     # 6. Seed App Settings
-    print("Seeding App Settings...")
+    log.info("Seeding App Settings...")
     db.app_settings.set_setting("daily_quota", "30")
     db.app_settings.set_setting("safety_delay_min", "15")
     db.app_settings.set_setting("safety_delay_max", "45")
@@ -340,7 +343,7 @@ def seed_all(reset: bool = True):
     db.app_settings.set_setting("dry_run_default", "false")
 
     # 7. Sync to profile_data.json and config.json for standalone CLI compatibility
-    print("Synchronizing profile_data.json & config.json...")
+    log.info("Synchronizing profile_data.json & config.json...")
     prof_path = os.path.join(BASE_DIR, "profile_data.json")
     with open(prof_path, "w", encoding="utf-8") as f:
         json.dump(DEMO_PROFILE, f, indent=2, ensure_ascii=False)
@@ -364,7 +367,7 @@ def seed_all(reset: bool = True):
         with open(cfg_path, "w", encoding="utf-8") as f:
             json.dump(cfg, f, indent=2, ensure_ascii=False)
 
-    print("Database seeding completed successfully!")
+    log.info("Database seeding completed successfully!")
     return {
         "status": "success",
         "message": "Database berhasil diinisialisasi dan di-seed berbasis SQLite!"

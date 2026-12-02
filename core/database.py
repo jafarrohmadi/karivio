@@ -24,6 +24,9 @@ from infrastructure.repositories.qa import QARepository
 from infrastructure.repositories.referrals import ReferralRepository
 from infrastructure.repositories.sessions import SessionRepository
 from infrastructure.repositories.users import UserRepository
+import logging
+
+log = logging.getLogger(__name__)
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -115,7 +118,7 @@ class Database:
             self._pool = pool.ThreadedConnectionPool(minconn=1, maxconn=20, dsn=self.dsn)
         except Exception as e:
             # Fallback to direct connect if pool fails
-            print(f"PostgreSQL connection pool warning: {e}")
+            log.warning("PostgreSQL connection pool unavailable, using direct connections: %s", e)
             self._pool = None
 
     @contextmanager

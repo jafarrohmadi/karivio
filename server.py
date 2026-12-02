@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import settings
+from core.logging_config import configure_logging
 from core.middleware import security_headers_middleware
 from handlers.admin import router as admin_router
 from handlers.apply_assist import router as apply_assist_router
@@ -25,6 +26,8 @@ from handlers.jobs import router as jobs_router
 from handlers.pages import router as pages_router
 from handlers.profile import router as profile_router
 from handlers.tracker import router as tracker_router
+
+configure_logging(settings.log_level)
 
 app = FastAPI(
     title="Karivio SaaS",

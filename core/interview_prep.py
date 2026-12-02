@@ -11,6 +11,9 @@ import re
 from typing import Any, Dict, Optional
 
 from core.cv_tailor import _get_personal, extract_jd_keywords
+import logging
+
+log = logging.getLogger(__name__)
 
 
 def _extract_json_block(raw: str) -> Optional[Dict[str, Any]]:
@@ -405,7 +408,7 @@ def _enhance_interview_with_gemini(
                 out["ai_engine"] = "gemini-2.5-flash"
                 return out
     except Exception as e:
-        print(f"[InterviewPrep Gemini fallback] {e}")
+        log.warning("InterviewPrep Gemini fallback: %s", e)
     return base_data
 
 
@@ -488,7 +491,7 @@ def evaluate_interview_answer(
                     "ai_engine": "gemini-2.5-flash",
                 }
         except Exception as e:
-            print(f"[InterviewEval Gemini fallback] {e}")
+            log.warning("InterviewEval Gemini fallback: %s", e)
 
     # Local STAR rubric evaluation
     score = 38

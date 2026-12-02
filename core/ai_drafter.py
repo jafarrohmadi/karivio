@@ -16,6 +16,9 @@ import urllib.request
 import urllib.parse
 from datetime import datetime
 from typing import Dict, List, Optional, Any
+import logging
+
+log = logging.getLogger(__name__)
 
 DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
 GEMINI_GLOBAL_DAILY_CAP = int(os.environ.get("GEMINI_GLOBAL_DAILY_CAP", "250"))
@@ -55,10 +58,10 @@ def _check_and_reserve_gemini_quota(user_id: Optional[str] = None, tier: str = "
             if not k.startswith(day):
                 _GEMINI_USAGE.pop(k, None)
         if _GEMINI_USAGE.get(g_key, 0) >= GEMINI_GLOBAL_DAILY_CAP:
-            print(f"[Gemini Anti-Abuse] Global daily cap ({GEMINI_GLOBAL_DAILY_CAP}) tercapai -> fallback lokal.")
+            log.warning("Gemini global daily cap (%s) reached; using the local engine", GEMINI_GLOBAL_DAILY_CAP)
             return False
         if u_key and _GEMINI_USAGE.get(u_key, 0) >= t_cap:
-            print(f"[Gemini Anti-Abuse] User {user_id} (tier {tier}) cap ({t_cap}/hari) tercapai -> fallback lokal.")
+            log.warning("Gemini daily cap (%s) reached for a %s user; using the local engine", t_cap, tier)
             return False
         _GEMINI_USAGE[g_key] = _GEMINI_USAGE.get(g_key, 0) + 1
         if u_key:
@@ -138,7 +141,7 @@ def call_gemini_api(
                             _GEMINI_CACHE[cache_key] = (now_ts + 900, text)
                         return text
         except Exception as e:
-            print(f"[Gemini API Exception ({active_model})] {e}")
+            log.warning("Gemini API error (model %s): %s", active_model, e)
             continue
     return None
 

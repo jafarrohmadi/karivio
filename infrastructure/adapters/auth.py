@@ -11,6 +11,9 @@ from fastapi import HTTPException
 
 from domain.entities.user import User
 from domain.exceptions import RateLimitedError
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class SqlUserRepository:
@@ -114,7 +117,8 @@ class SmtpResetLinkSender:
     def send(self, to_email: str, reset_url: str) -> bool:
         sent = self._send_smtp(to_email, reset_url)
         if not sent:
-            print(f"[Karivio Reset Link] {to_email} -> {reset_url}")
+            # The link carries the reset token, so it is never logged. Locally the API response includes it (dev_reset_url).
+            log.info("Password-reset email not sent: SMTP is not configured")
         return sent
 
     @staticmethod
@@ -143,5 +147,5 @@ class SmtpResetLinkSender:
                 s.send_message(msg)
             return True
         except Exception as e:
-            print(f"[SMTP Reset Email Warning] {e}")
+            log.warning("Password-reset email could not be sent: %s", e)
             return False

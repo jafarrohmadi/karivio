@@ -7,6 +7,9 @@ import json
 from typing import Dict, List
 
 from domain.jobs import matches_area_filter
+import logging
+
+log = logging.getLogger(__name__)
 
 
 def fetch_live_jobstreet_jobs(
@@ -73,5 +76,5 @@ def fetch_live_jobstreet_jobs(
                 if len(results) >= limit:
                     break
     except Exception as e:
-        print(f"[JobStreet Live HTTP Discovery Warning] {e}")
+        log.warning("JobStreet live discovery failed: %s", e)
     return results

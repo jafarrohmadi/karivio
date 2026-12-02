@@ -48,6 +48,7 @@ class Settings:
     gemini_model: str = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
     enable_demo_login: bool = _as_bool(os.environ.get("ENABLE_DEMO_LOGIN"), default=False)
     max_excel_upload_bytes: int = int(os.environ.get("MAX_EXCEL_UPLOAD_MB", "5")) * 1024 * 1024
+    log_level: str = os.environ.get("LOG_LEVEL", "INFO").strip().upper()
     redis_url: str = os.environ.get("REDIS_URL", "").strip()
     claim_hash_salt: str = os.environ.get("CLAIM_HASH_SALT", "karivio-claim-v1")
     login_rate_limit: int = int(os.environ.get("LOGIN_RATE_LIMIT", "5"))

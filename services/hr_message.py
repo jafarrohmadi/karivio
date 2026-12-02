@@ -6,6 +6,9 @@ tier and the Gemini API key (empty = rule-based replies only) explicitly.
 """
 import re
 from typing import Optional
+import logging
+
+log = logging.getLogger(__name__)
 
 
 MONTH_MAP_ID = {
@@ -365,7 +368,7 @@ def build_hr_questionnaire_reply(raw_text: str, profile: dict, parsed: dict, qa_
                         "ai_provider": f"Gemini AI ({DEFAULT_GEMINI_MODEL}) + Profil",
                     }
         except Exception as e:
-            print(f"[HR Sync Gemini Hybrid fallback] {e}")
+            log.warning("HR sync Gemini fallback: %s", e)
 
     if not filled_lines:
         return {"detected_questions": 0, "reply_text": "", "ai_powered": False, "ai_provider": ai_provider}
