@@ -1,13 +1,11 @@
 """
-services/career_guard.py
+domain/career_guard.py
 Domain guard: keeps AI features scoped to job applications & HR communication.
 Pure logic, no HTTP or database dependencies.
 """
 import re
 
-
-class CareerDomainError(ValueError):
-    """Raised when text is off-topic or not recognisable as HR/career content."""
+from domain.exceptions import OffTopicRequestError
 
 
 OFFTOPIC_ABUSE_RE = re.compile(
@@ -21,9 +19,9 @@ HR_CAREER_SIGNAL_RE = re.compile(
 
 
 def validate_career_domain(text: str, allow_short_screening: bool = False) -> None:
-    """Raise CareerDomainError when text is off-topic or does not look like HR/career content."""
+    """Raise OffTopicRequestError when text is off-topic or does not look like HR/career content."""
     clean_t = (text or "").strip()
     if OFFTOPIC_ABUSE_RE.search(clean_t):
-        raise CareerDomainError("Permintaan ditolak: fitur AI Karivio khusus untuk lamaran kerja & komunikasi HRD (bukan asisten umum / tugas coding).")
+        raise OffTopicRequestError("Permintaan ditolak: fitur AI Karivio khusus untuk lamaran kerja & komunikasi HRD (bukan asisten umum / tugas coding).")
     if not allow_short_screening and not HR_CAREER_SIGNAL_RE.search(clean_t):
-        raise CareerDomainError("Pesan tidak terdeteksi sebagai email/chat HRD atau lamaran kerja. Tempel pesan asli dari HRD/rekruter.")
+        raise OffTopicRequestError("Pesan tidak terdeteksi sebagai email/chat HRD atau lamaran kerja. Tempel pesan asli dari HRD/rekruter.")

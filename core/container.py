@@ -10,6 +10,25 @@ from application.usecases.auth.register import Register
 from application.usecases.billing.activate_trial import ActivateTrial
 from application.usecases.billing.create_payment_order import CreatePaymentOrder
 from application.usecases.billing.list_payments import ListPayments
+from application.usecases.tracker.ai import DraftAnswer, SyncHrMessage
+from application.usecases.tracker.applications import (
+    CheckJobApplied,
+    CreateApplication,
+    DeleteApplication,
+    GetFollowupTemplates,
+    ListAllApplications,
+    ListApplications,
+    UpdateApplicationDetails,
+    UpdateApplicationStatus,
+)
+from application.usecases.tracker.qa_bank import (
+    AnswerPendingQuestion,
+    CreateQuestion,
+    DeleteQuestion,
+    ListPendingQuestions,
+    ListQuestions,
+    UpdateQuestion,
+)
 from core.auth import calculate_unique_code, generate_invoice_no, generate_session_token
 from core.database import db
 from infrastructure.adapters.auth import (
@@ -21,6 +40,14 @@ from infrastructure.adapters.auth import (
     SqlSessionRepository,
     SqlStarterAnswers,
     SqlUserRepository,
+)
+from infrastructure.adapters.tracker import (
+    DecryptingCandidateProfiles,
+    FollowupTemplateGenerator,
+    GeminiAnswerDrafter,
+    HrMessageServices,
+    SqlApplications,
+    SqlQABank,
 )
 from infrastructure.adapters.billing import SqlActivityLog, SqlPaymentRepository, SqlTrialRepository
 
@@ -88,3 +115,84 @@ def request_password_reset_usecase() -> RequestPasswordReset:
 
 def reset_password_usecase() -> ResetPassword:
     return ResetPassword(SqlSessionRepository(db.sessions), Pbkdf2PasswordHasher())
+
+
+# ---- tracker ----------------------------------------------------------------------------------
+def _qa() -> SqlQABank:
+    return SqlQABank(db.qa)
+
+
+def _applications() -> SqlApplications:
+    return SqlApplications(db.applications)
+
+
+def _activity() -> SqlActivityLog:
+    return SqlActivityLog(db.activity)
+
+
+def _profiles() -> DecryptingCandidateProfiles:
+    return DecryptingCandidateProfiles(db.profiles)
+
+
+def list_questions_usecase() -> ListQuestions:
+    return ListQuestions(_qa())
+
+
+def create_question_usecase() -> CreateQuestion:
+    return CreateQuestion(_qa(), _activity())
+
+
+def update_question_usecase() -> UpdateQuestion:
+    return UpdateQuestion(_qa(), _activity())
+
+
+def delete_question_usecase() -> DeleteQuestion:
+    return DeleteQuestion(_qa())
+
+
+def list_pending_questions_usecase() -> ListPendingQuestions:
+    return ListPendingQuestions(_qa())
+
+
+def answer_pending_question_usecase() -> AnswerPendingQuestion:
+    return AnswerPendingQuestion(_qa(), _activity())
+
+
+def list_applications_usecase() -> ListApplications:
+    return ListApplications(_applications())
+
+
+def list_all_applications_usecase() -> ListAllApplications:
+    return ListAllApplications(_applications())
+
+
+def check_job_applied_usecase() -> CheckJobApplied:
+    return CheckJobApplied(_applications())
+
+
+def create_application_usecase() -> CreateApplication:
+    return CreateApplication(_applications(), _activity())
+
+
+def update_application_details_usecase() -> UpdateApplicationDetails:
+    return UpdateApplicationDetails(_applications(), _activity())
+
+
+def delete_application_usecase() -> DeleteApplication:
+    return DeleteApplication(_applications(), _activity())
+
+
+def update_application_status_usecase() -> UpdateApplicationStatus:
+    return UpdateApplicationStatus(_applications())
+
+
+def followup_templates_usecase() -> GetFollowupTemplates:
+    return GetFollowupTemplates(_applications(), _profiles(), FollowupTemplateGenerator())
+
+
+def draft_answer_usecase() -> DraftAnswer:
+    return DraftAnswer(_profiles(), GeminiAnswerDrafter())
+
+
+def sync_hr_message_usecase() -> SyncHrMessage:
+    return SyncHrMessage(_applications(), _qa(), _profiles(), HrMessageServices(), _activity())

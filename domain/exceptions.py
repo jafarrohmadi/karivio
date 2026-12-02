@@ -70,3 +70,16 @@ class InvalidResetTokenError(DomainError):
 
 class WrongPasswordError(DomainError):
     pass
+
+
+# ---- generic ------------------------------------------------------------------------------------
+class NotFoundError(DomainError):
+    pass
+
+
+class ValidationFailedError(DomainError):
+    pass
+
+
+class OffTopicRequestError(DomainError):
+    pass
