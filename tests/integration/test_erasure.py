@@ -31,12 +31,16 @@ def test_deleting_an_account_leaves_no_identifying_rows(db, make_user):
     db.referrals.ensure_referral_code(uid, "Erase Me")
     db.users.activate_user_trial(uid, days=7, whatsapp=phone)
     assert _rows_mentioning(db, uid)            # sanity: the probe data really is there
+    lock = phone_claim_key(db.users._normalize_wa(phone), db.claim_salt)
 
-    db.users.delete_user_account_and_data(uid)
-
-    assert _rows_mentioning(db, uid) == []
-    assert _rows_mentioning(db, email) == []
-    assert _rows_mentioning(db, phone[-8:]) == []
+    try:
+        db.users.delete_user_account_and_data(uid)
+        assert _rows_mentioning(db, uid) == []
+        assert _rows_mentioning(db, email) == []
+        assert _rows_mentioning(db, phone[-8:]) == []
+    finally:
+        with db.get_conn() as conn:             # the anonymous lock is meant to outlive the account; do not litter the dev DB
+            conn.execute("DELETE FROM trial_claims WHERE claim_key = %s", (lock,))
 
 
 def test_the_trial_lock_survives_deletion_but_is_anonymous(db, make_user):
