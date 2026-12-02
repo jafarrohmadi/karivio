@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/cv.py
+handlers/cv.py
 CV controller: ATS tailoring, PDF export, one-click tailor, latest PDF, and multi-CV variants.
 Flows live in application/usecases/forms/cv.py.
 """
@@ -32,7 +32,7 @@ from core.container import (
 )
 from core.deps import get_current_user
 from domain.exceptions import DomainError
-from routers.error_mapping import http_error
+from handlers.error_mapping import http_error
 from schemas.forms import CvExportRequest, CvTailorRequest, QuickTailorRequest
 
 router = APIRouter(tags=["cv"])

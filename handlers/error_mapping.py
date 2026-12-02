@@ -1,5 +1,5 @@
 """
-routers/error_mapping.py
+handlers/error_mapping.py
 Presentation-layer mapping from domain errors to HTTP status codes.
 Domain code never mentions HTTP; add a line here when a new DomainError needs a non-400 status.
 """

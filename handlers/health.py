@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/health.py
+handlers/health.py
 Endpoint observability standar produksi:
 - GET /healthz : liveness probe (proses FastAPI hidup)
 - GET /readyz  : readiness probe (memverifikasi koneksi PostgreSQL siap melayani trafik)

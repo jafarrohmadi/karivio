@@ -1,7 +1,7 @@
 """
 repositories/qa.py
 Q&A answer bank and pending recruiter questions (human-in-the-loop).
-SQL lives here; routers and services call these methods instead of writing queries.
+SQL lives here; handlers and use cases call these methods instead of writing queries.
 """
 import json
 from datetime import datetime

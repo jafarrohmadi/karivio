@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/interview.py
+handlers/interview.py
 AI interview practice controller. Flows live in application/usecases/forms/interview.py.
 """
 from fastapi import APIRouter, Depends, Request
@@ -10,7 +10,7 @@ from core.authz import require_user
 from core.container import evaluate_answer_usecase, interview_prep_usecase
 from core.deps import get_current_user
 from domain.exceptions import DomainError
-from routers.error_mapping import http_error
+from handlers.error_mapping import http_error
 from schemas.forms import InterviewEvaluateRequest, InterviewGenerateRequest
 
 router = APIRouter(tags=["interview"])

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/jobs.py
+handlers/jobs.py
 Job match score (browser extension) and live job discovery (mobile quick-apply).
 Rules live in domain/jobs.py; flows in application/usecases/forms/jobs.py.
 """

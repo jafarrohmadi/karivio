@@ -2,7 +2,7 @@
 """
 server.py
 Karivio — AI Career & Automated Job Application SaaS (FastAPI Entrypoint).
-Registers middleware and modular domain routers under routers/.
+Registers middleware and the feature handlers under handlers/.
 """
 
 import os
@@ -12,19 +12,19 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import settings
 from core.middleware import security_headers_middleware
-from routers.admin import router as admin_router
-from routers.apply_assist import router as apply_assist_router
-from routers.auth import router as auth_router
-from routers.billing import router as billing_router
-from routers.bot import router as bot_router
-from routers.cv import router as cv_router
-from routers.forms import router as forms_router
-from routers.health import router as health_router
-from routers.interview import router as interview_router
-from routers.jobs import router as jobs_router
-from routers.pages import router as pages_router
-from routers.profile import router as profile_router
-from routers.tracker import router as tracker_router
+from handlers.admin import router as admin_router
+from handlers.apply_assist import router as apply_assist_router
+from handlers.auth import router as auth_router
+from handlers.billing import router as billing_router
+from handlers.bot import router as bot_router
+from handlers.cv import router as cv_router
+from handlers.forms import router as forms_router
+from handlers.health import router as health_router
+from handlers.interview import router as interview_router
+from handlers.jobs import router as jobs_router
+from handlers.pages import router as pages_router
+from handlers.profile import router as profile_router
+from handlers.tracker import router as tracker_router
 
 app = FastAPI(
     title="Karivio SaaS",

@@ -1,7 +1,7 @@
 """
 core/database.py
 Karivio - PostgreSQL infrastructure: connection pool, schema bootstrap and repository wiring.
-Queries live in repositories/*; use e.g. db.applications.get_applications(...).
+Queries live in infrastructure/repositories/*; use e.g. db.applications.get_applications(...).
 """
 
 import os
@@ -14,16 +14,16 @@ from psycopg2 import pool
 from psycopg2.extras import RealDictCursor
 
 from core.config import settings
-from repositories.activity import ActivityRepository
-from repositories.app_settings import AppSettingsRepository
-from repositories.applications import ApplicationRepository
-from repositories.generated_forms import GeneratedFormRepository
-from repositories.payments import PaymentRepository
-from repositories.profiles import ProfileRepository
-from repositories.qa import QARepository
-from repositories.referrals import ReferralRepository
-from repositories.sessions import SessionRepository
-from repositories.users import UserRepository
+from infrastructure.repositories.activity import ActivityRepository
+from infrastructure.repositories.app_settings import AppSettingsRepository
+from infrastructure.repositories.applications import ApplicationRepository
+from infrastructure.repositories.generated_forms import GeneratedFormRepository
+from infrastructure.repositories.payments import PaymentRepository
+from infrastructure.repositories.profiles import ProfileRepository
+from infrastructure.repositories.qa import QARepository
+from infrastructure.repositories.referrals import ReferralRepository
+from infrastructure.repositories.sessions import SessionRepository
+from infrastructure.repositories.users import UserRepository
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/pages.py
+handlers/pages.py
 Server-rendered HTML pages (Landing ID/EN, Dashboard, Auth, Pricing, Legal, Blog),
 SEO endpoints (/sitemap.xml, /robots.txt), and Chrome Extension ZIP download.
 """

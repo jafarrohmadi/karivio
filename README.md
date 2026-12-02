@@ -35,7 +35,7 @@ FastAPI + PostgreSQL Backend    -> Single Source of State, Multi-Tenant Auth, Ge
 ```text
 .
 ├── server.py                 # FastAPI application entrypoint
-├── routers/                  # Modular API & page routers (auth, profile, tracker, forms, cv, interview, jobs, apply_assist, bot, admin, billing)
+├── handlers/                 # Modular API & page handlers (auth, profile, tracker, forms, cv, interview, jobs, apply_assist, bot, admin, billing)
 ├── core/                     # Business logic (AI drafter, CV parser/tailor, Excel filler, DB, auth, UI views)
 ├── extension/                # Chrome Manifest V3 extension (popup, sidepanel, content script, background worker)
 ├── scripts/                  # Extension packaging scripts (e.g. Firefox build)

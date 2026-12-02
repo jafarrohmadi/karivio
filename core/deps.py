@@ -2,7 +2,7 @@
 """
 core/deps.py
 Shared runtime dependencies, security helpers, vault helpers, and bot state
-for Karivio FastAPI routers.
+for Karivio FastAPI handlers.
 """
 
 import importlib

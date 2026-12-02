@@ -79,11 +79,11 @@ autoapply/
 │   └── sidepanel.html             # Panel samping pemantauan eksekusi
 ├── domain/                        # Entity dan aturan bisnis murni (contoh: billing), tanpa framework/DB
 ├── application/                   # Use case per tindakan + port (Protocol); lihat docs/CLEAN_ARCHITECTURE.md
-├── infrastructure/adapters/       # Adapter yang memenuhi port memakai repositories/
-├── routers/                       # Lapisan HTTP: validasi request, otorisasi, memanggil service/repository (tanpa SQL)
+├── infrastructure/adapters/       # Adapter yang memenuhi port memakai infrastructure/repositories/
+├── handlers/                      # Lapisan HTTP: validasi request, otorisasi, memanggil service/repository (tanpa SQL)
 ├── schemas/                       # Model Pydantic request per fitur (RequestModel: abaikan field asing, null -> "")
 ├── services/                      # Logika bisnis murni tanpa FastAPI/DB (hr_message, career_guard, url_safety, job_discovery, biodata_template)
-├── repositories/                  # Seluruh SQL, satu kelas per entitas (users, sessions, profiles, applications, qa, payments, referrals, ...)
+├── infrastructure/repositories/   # Seluruh SQL, satu kelas per entitas (users, sessions, profiles, applications, qa, payments, referrals, ...)
 ├── templates/                     # Template Jinja2 halaman (auth/, blog/, legal/, cv/, pages/): HTML tidak lagi di dalam string Python
 └── tests/
     ├── unit/                      # pytest tanpa server/DB: services, schemas, template (make test-unit)
@@ -95,7 +95,7 @@ autoapply/
 ---
 
 ### 2.1 Arah Dependensi
-`routers` memakai `schemas`, `services`, dan `repositories` (lewat `core.database.db`). `services` tidak mengimpor FastAPI maupun database; konfigurasi dan kunci API dikirim sebagai parameter. `repositories` hanya menerima objek `Database` untuk `get_conn()`.
+`handlers` memakai `schemas`, `services`, dan `infrastructure/repositories` (lewat `core.database.db`). `services` tidak mengimpor FastAPI maupun database; konfigurasi dan kunci API dikirim sebagai parameter. `repositories` hanya menerima objek `Database` untuk `get_conn()`.
 
 ## 3. Skema Database (`core/database.py`, `repositories/`)
 

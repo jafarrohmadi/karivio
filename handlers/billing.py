@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/billing.py
+handlers/billing.py
 Billing controller: maps HTTP to use cases and domain errors to status codes.
 Pricing rules live in domain/billing.py, orchestration in application/usecases/billing/.
 """
@@ -14,7 +14,7 @@ from core.container import activate_trial_usecase, create_payment_order_usecase,
 from core.deps import get_current_user
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
 from domain.exceptions import DomainError
-from routers.error_mapping import http_error
+from handlers.error_mapping import http_error
 from schemas.billing import CreatePaymentRequest
 
 router = APIRouter(tags=["billing"])

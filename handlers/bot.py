@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/bot.py
+handlers/bot.py
 Autopilot controller: start/stop, status, logs, Karivio Shield limits and the trial portal lock.
 Rules live in domain/bot.py and domain/entitlements.py; flows in application/usecases/bot/.
 """
@@ -29,7 +29,7 @@ from core.container import (
 )
 from core.deps import get_current_user
 from domain.exceptions import DomainError
-from routers.error_mapping import http_error
+from handlers.error_mapping import http_error
 from schemas.bot import PortalTrialRequest, SafetyUpdateRequest, StartBotRequest
 
 router = APIRouter(tags=["bot"])

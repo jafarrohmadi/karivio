@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/auth.py
+handlers/auth.py
 Authentication controller: cookies, request-level throttling and response shaping.
 Account rules live in domain/auth.py, flows in application/usecases/auth/.
 """
@@ -27,7 +27,7 @@ from core.deps import _is_secure_request, get_current_user, unlocked_vault_keys
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
 from domain.entities.user import User
 from domain.exceptions import DomainError
-from routers.error_mapping import http_error
+from handlers.error_mapping import http_error
 from schemas.auth import (
     DeleteAccountRequest,
     ForgotPasswordRequest,

@@ -7,7 +7,7 @@ FastAPI sinkron + psycopg2 (tanpa SQLAlchemy dan tanpa framework DI tambahan).
 ## Lapisan dan arah dependensi
 
 ```
-routers/ (controller)  ->  application/usecases  ->  domain/
+handlers/ (controller)  ->  application/usecases  ->  domain/
         |                        |                      ^
         |                        v                      |
         +--> core/container.py -> infrastructure/adapters -> repositories/ (SQL)
@@ -17,8 +17,8 @@ routers/ (controller)  ->  application/usecases  ->  domain/
 | :--- | :--- | :--- | :--- |
 | Domain | `domain/` | entity (`entities/`), aturan bisnis murni, `exceptions.py` | stdlib saja |
 | Application | `application/usecases/<fitur>/`, `application/interfaces/` | satu use case per tindakan, port (`Protocol`) | `domain` |
-| Infrastructure | `infrastructure/adapters/`, `repositories/` | adapter port, SQL | `domain`, `application.interfaces` |
-| Presentation | `routers/`, `schemas/` | controller tipis, DTO request | semua lapisan di atas |
+| Infrastructure | `infrastructure/adapters/`, `infrastructure/repositories/` | adapter port, SQL | `domain`, `application.interfaces` |
+| Presentation | `handlers/`, `schemas/` | controller tipis, DTO request | semua lapisan di atas |
 | Composition | `core/container.py` | merakit use case dari adapter, dipakai lewat `Depends` | semua |
 
 Aturan: `domain` dan `application` tidak mengimpor FastAPI, `core.database`, maupun `core.config`.
@@ -35,7 +35,7 @@ Kunci API, jam, dan generator ID dikirim sebagai parameter atau port.
 | Use case | `application/usecases/billing/{create_payment_order,list_payments,activate_trial}.py` |
 | Adapter | `infrastructure/adapters/billing.py` |
 | Wiring | `core/container.py` |
-| Controller | `routers/billing.py`, `routers/auth.py`, `routers/tracker.py`, `routers/admin.py`, `routers/profile.py`, `routers/bot.py`, `routers/forms.py`, `routers/cv.py`, `routers/interview.py`, `routers/jobs.py`, `routers/apply_assist.py` (cek admin bersama di `routers/dependencies.py`; status code lewat `routers/error_mapping.py`) |
+| Controller | `handlers/billing.py`, `handlers/auth.py`, `handlers/tracker.py`, `handlers/admin.py`, `handlers/profile.py`, `handlers/bot.py`, `handlers/forms.py`, `handlers/cv.py`, `handlers/interview.py`, `handlers/jobs.py`, `handlers/apply_assist.py` (cek admin bersama di `handlers/dependencies.py`; status code lewat `handlers/error_mapping.py`) |
 | Tes | `tests/unit/billing/` (fake repository, tanpa DB) |
 
 ## Langkah memigrasi fitur berikutnya
@@ -71,4 +71,4 @@ Semua fitur sudah dimigrasi. Catatan pembagian peran folder lama:
 - `core/*.py` yang besar (`excel_filler`, `cv_tailor`, `interview_prep`, `link_autofill`, `email_apply`, `cv_parser`, `ai_drafter`, `multi_cv`)
   adalah mesin infrastruktur. Controller dan use case mengaksesnya hanya lewat adapter di `infrastructure/adapters/`.
 - `core/authz.py` dan `core/deps.py` adalah pembungkus HTTP tipis di atas `domain/entitlements.py` dan `infrastructure/profile_vault.py`.
-- Perubahan yang belum dilakukan (opsional, mekanis): mengganti nama `routers/` jadi `handlers/` dan `repositories/` jadi `infrastructure/repositories/`.
+- `routers/` sudah diganti nama menjadi `handlers/`, dan `repositories/` menjadi `infrastructure/repositories/`.

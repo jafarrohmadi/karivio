@@ -1,5 +1,5 @@
 """
-routers/dependencies.py
+handlers/dependencies.py
 Request-level checks shared by controllers.
 """
 import hmac

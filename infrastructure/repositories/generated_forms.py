@@ -1,7 +1,7 @@
 """
 repositories/generated_forms.py
 Generated Excel forms and their owners.
-SQL lives here; routers and services call these methods instead of writing queries.
+SQL lives here; handlers and use cases call these methods instead of writing queries.
 """
 import json
 from datetime import datetime

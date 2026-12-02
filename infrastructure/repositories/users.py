@@ -1,7 +1,7 @@
 """
 repositories/users.py
 Users, trials, tiers and account deletion.
-SQL lives here; routers and services call these methods instead of writing queries.
+SQL lives here; handlers and use cases call these methods instead of writing queries.
 """
 from datetime import datetime
 from typing import Any, Dict, List, Optional

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/apply_assist.py
+handlers/apply_assist.py
 Apply-assist controller: fill a form from a job link, draft an application email, log an emailed application.
 Flows live in application/usecases/forms/apply_assist.py.
 """
@@ -16,7 +16,7 @@ from core.authz import require_user
 from core.container import autofill_link_usecase, draft_email_usecase, record_email_usecase
 from core.deps import get_active_vault_key, get_current_user
 from domain.exceptions import DomainError
-from routers.error_mapping import http_error
+from handlers.error_mapping import http_error
 from schemas.forms import AutofillLinkRequest, DraftEmailRequest, RecordEmailSentRequest
 
 router = APIRouter(tags=["apply-assist"])

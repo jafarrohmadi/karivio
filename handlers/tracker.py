@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/tracker.py
+handlers/tracker.py
 Tracker controller: Q&A bank, application CRM, AI question drafter, HR-message sync, exports and the
 admin-only seed endpoint. Rules live in domain/tracker.py, flows in application/usecases/tracker/.
 """
@@ -54,8 +54,8 @@ from core.container import (
 from core.deps import OUTPUT_DIR, get_active_vault_key, get_config_data, get_current_user
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
 from domain.exceptions import DomainError
-from routers.dependencies import require_admin
-from routers.error_mapping import http_error
+from handlers.dependencies import require_admin
+from handlers.error_mapping import http_error
 from schemas.tracker import (
     AnswerRequest,
     ApplicationCreateRequest,

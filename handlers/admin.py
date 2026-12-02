@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/admin.py
+handlers/admin.py
 Hidden admin console and operator APIs: a thin controller over application/usecases/admin.
 Revenue figures and tier rules live in domain/admin.py and domain/billing.py.
 """
@@ -18,8 +18,8 @@ from core.container import (
     set_user_tier_usecase,
 )
 from domain.exceptions import DomainError
-from routers.dependencies import require_admin
-from routers.error_mapping import http_error
+from handlers.dependencies import require_admin
+from handlers.error_mapping import http_error
 from schemas.admin import PaymentNotesRequest, UserTierRequest
 
 router = APIRouter(tags=["admin"])

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-routers/profile.py
+handlers/profile.py
 Profile controller: profile read/save, CV import, personal-data vault, profile picker and AI settings.
 Rules live in domain/profile.py and domain/vault.py; flows in application/usecases/profile/.
 """
@@ -32,7 +32,7 @@ from core.container import (
 from core.deps import get_active_vault_key, get_config_data, get_current_user
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
 from domain.exceptions import DomainError
-from routers.error_mapping import http_error
+from handlers.error_mapping import http_error
 from schemas.profile import SwitchProfileRequest, VaultUnlockRequest
 
 router = APIRouter(tags=["profile"])
