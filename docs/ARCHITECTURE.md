@@ -77,6 +77,9 @@ autoapply/
 │   ├── content.js                 # Floating widget "⚡ Karivio" & DOM form solver
 │   ├── popup.html / popup.js      # UI popup status koneksi & 1-Click Autofill
 │   └── sidepanel.html             # Panel samping pemantauan eksekusi
+├── domain/                        # Entity dan aturan bisnis murni (contoh: billing), tanpa framework/DB
+├── application/                   # Use case per tindakan + port (Protocol); lihat docs/CLEAN_ARCHITECTURE.md
+├── infrastructure/adapters/       # Adapter yang memenuhi port memakai repositories/
 ├── routers/                       # Lapisan HTTP: validasi request, otorisasi, memanggil service/repository (tanpa SQL)
 ├── schemas/                       # Model Pydantic request per fitur (RequestModel: abaikan field asing, null -> "")
 ├── services/                      # Logika bisnis murni tanpa FastAPI/DB (hr_message, career_guard, url_safety, job_discovery, biodata_template)

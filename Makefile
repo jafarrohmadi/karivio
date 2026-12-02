@@ -11,7 +11,7 @@ dev:
 	DEV_MODE=1 $(UVICORN) server:app --host 0.0.0.0 --port 8000 --reload
 
 check:
-	$(PYTHON) -W error -m py_compile server.py core/config.py core/deps.py core/middleware.py core/authz.py core/database.py core/cv_tailor.py core/interview_prep.py core/multi_cv.py core/dashboard_page.py core/templating.py core/auth_pages.py core/blog_pages.py core/legal_pages.py core/landing_page.py core/landing_page_en.py core/admin_page.py routers/*.py services/*.py schemas/*.py repositories/*.py
+	$(PYTHON) -W error -m py_compile server.py core/config.py core/deps.py core/middleware.py core/authz.py core/database.py core/cv_tailor.py core/interview_prep.py core/multi_cv.py core/dashboard_page.py core/templating.py core/auth_pages.py core/blog_pages.py core/legal_pages.py core/landing_page.py core/landing_page_en.py core/admin_page.py routers/*.py services/*.py schemas/*.py repositories/*.py domain/*.py domain/entities/*.py application/interfaces/*.py application/usecases/billing/*.py infrastructure/adapters/*.py core/container.py
 	node --check extension/background.js
 	node --check extension/content.js
 	node --check extension/sidepanel.js

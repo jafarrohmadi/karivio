@@ -1,0 +1,31 @@
+"""
+domain/exceptions.py
+Business-rule violations. They carry a user-facing message and know nothing about HTTP;
+the presentation layer decides which status code each one maps to.
+"""
+
+
+class DomainError(Exception):
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
+
+
+class InvalidPlanError(DomainError):
+    pass
+
+
+class DowngradeNotAllowedError(DomainError):
+    pass
+
+
+class PlanAlreadyActiveError(DomainError):
+    pass
+
+
+class TooManyPendingInvoicesError(DomainError):
+    pass
+
+
+class TrialNotEligibleError(DomainError):
+    pass
