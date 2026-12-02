@@ -272,3 +272,26 @@ def test_landing_final_cta_sends_new_visitors_to_register_not_login():
     pages = _landing_pages()
     assert re.search(r'<a href="/register" class="btn btn-primary btn-lg">', pages["id"])
     assert re.search(r'<a href="/en/register" class="btn btn-primary btn-lg">', pages["en"])
+
+
+# --- Landing: no claims the product cannot back up -------------------------
+
+def test_landing_makes_no_absolute_account_safety_or_user_count_claims():
+    banned = ("100% Bebas Blokir", "Ya, 100% aman", "Zero-Ban", "ribuan pencari kerja",
+              "100% Ban-Proof", "Yes, 100% safe", "Join thousands")
+    for lang, html in _landing_pages().items():
+        for phrase in banned:
+            assert phrase not in html, f"{lang}: {phrase}"
+
+
+def test_landing_faq_tells_visitors_automation_is_not_risk_free():
+    pages = _landing_pages()
+    assert "Tidak ada otomasi yang 100% bebas risiko" in pages["id"] and "Mode Copilot" in pages["id"]
+    assert "No automation is 100% risk-free" in pages["en"] and "Copilot Mode" in pages["en"]
+
+
+def test_blog_does_not_promise_zero_ban():
+    from core import blog_pages
+    for article in blog_pages.ARTICLES:
+        html = blog_pages.render_blog_detail_page(article, [])
+        assert "Zero-Ban" not in html, article["slug"]

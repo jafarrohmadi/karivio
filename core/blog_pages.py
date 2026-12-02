@@ -34,7 +34,7 @@ ARTICLES: List[Dict[str, Any]] = [
   <ul>
     <li><a href="#mengapa-otomasi">1. Mengapa Melamar Manual Sudah Tidak Efisien?</a></li>
     <li><a href="#cara-kerja-pendeteksi">2. Bagaimana Portal Seperti JobStreet &amp; LinkedIn Mendeteksi Bot?</a></li>
-    <li><a href="#5-aturan-emas">3. 5 Aturan Emas Auto Apply yang Aman (Zero-Ban)</a></li>
+    <li><a href="#5-aturan-emas">3. 5 Aturan Emas untuk Menekan Risiko Auto Apply</a></li>
     <li><a href="#ekstensi-vs-cloud">4. Mengapa Ekstensi Lokal Lebih Aman daripada Bot Cloud?</a></li>
     <li><a href="#kesimpulan">5. Langkah Selanjutnya: Mulai dengan Kuota Bertahap</a></li>
   </ul>
@@ -57,7 +57,7 @@ ARTICLES: List[Dict[str, Any]] = [
   <p>Sistem pendeteksi portal tidak mempermasalahkan pengguna yang mengisi form dengan cepat, asalkan input event dihasilkan oleh browser nyata pengguna dengan jeda alami manusia (15–45 detik antar-lamaran).</p>
 </div>
 
-<h2 id="5-aturan-emas">3. 5 Aturan Emas Auto Apply yang Aman (Zero-Ban)</h2>
+<h2 id="5-aturan-emas">3. 5 Aturan Emas untuk Menekan Risiko Auto Apply</h2>
 <p>Agar akun LinkedIn dan JobStreet Anda tetap berstatus reputasi baik <em>(good standing)</em>, terapkan lima prinsip berikut:</p>
 <ol>
   <li><strong>Gunakan Jeda Acak Alami (Smart Jitter):</strong> Pastikan setiap pengiriman formulir diselingi jeda 15 hingga 45 detik secara acak, meniru ritme membaca manusia.</li>
