@@ -6,7 +6,7 @@
 > to fit: a FastAPI SaaS, a Chrome + Firefox MV3 extension, a pure-Python legacy `.xls` (BIFF8) biodata
 > solver, a PDF/DOCX CV parser, a WhatsApp/email HR-message parser, and Gemini with a deterministic local fallback.
 >
-> - **Demo video (2:50):** DEMO_VIDEO_URL
+> - **Demo video (2:50):** [youtube.com/watch?v=vFQwNOUNhq4](https://www.youtube.com/watch?v=vFQwNOUNhq4)
 > - **Live app:** https://karivio.crediq.id (judge login details are in the Devpost form)
 > - **How Kiro was used:** [docs/KIRO_WRITEUP.md](./docs/KIRO_WRITEUP.md)
 
