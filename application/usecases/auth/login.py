@@ -31,6 +31,13 @@ class Login:
         self._users, self._hasher, self._throttle = users, hasher, throttle
         self._sessions, self._activity = sessions, activity
 
+    _dummy: str = ""
+
+    def _dummy_hash(self) -> str:
+        if not Login._dummy:
+            Login._dummy = self._hasher.hash("karivio-timing-equaliser")
+        return Login._dummy
+
     def execute(self, cmd: LoginCommand) -> LoginResult:
         email = normalize_email(cmd.email)
         if not email or not cmd.password:
@@ -41,7 +48,10 @@ class Login:
             self._throttle.check(key)
 
         user = self._users.get_by_email(email)
-        # Same message for unknown email and wrong password: no account enumeration.
+        # Same message and the same hashing cost for unknown email and wrong password: no account
+        # enumeration by message or by response time.
+        if user is None:
+            self._hasher.verify(cmd.password, self._dummy_hash())
         if not user or not self._hasher.verify(cmd.password, user.password_hash or ""):
             for key in keys:
                 self._throttle.record_failure(key)

@@ -4,7 +4,7 @@ handlers/forms.py
 Excel biodata autofill controller: fill an uploaded or sample HR form, history, protected download.
 Rules live in domain/forms.py; flows in application/usecases/forms/files.py.
 """
-from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile, Query
 from fastapi.responses import FileResponse
 
 from application.usecases.forms.files import DownloadForm, FillExcelForm, FillSampleForm, ListForms
@@ -39,7 +39,7 @@ def api_fill_excel(request: Request, file: UploadFile = File(...), usecase: Fill
 
 
 @router.get("/api/forms/history")
-def api_get_forms_history(request: Request, limit: int = 25, usecase: ListForms = Depends(list_forms_usecase)):
+def api_get_forms_history(request: Request, limit: int = Query(25, ge=1, le=100), usecase: ListForms = Depends(list_forms_usecase)):
     user = require_user(get_current_user(request))
     forms = usecase.execute(user["id"], limit)
     return {"status": "success", "total": len(forms), "forms": forms}

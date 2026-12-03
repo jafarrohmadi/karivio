@@ -47,7 +47,7 @@ services:
       POSTGRES_USER: ${DB_USER:-karivio_prod_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-lite-latest}
       ADMIN_API_KEY: ${ADMIN_API_KEY:-${ADMIN_KEY}}
       ADMIN_CONSOLE_PATH: ${ADMIN_CONSOLE_PATH:-/ops-kv-9x4m}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://karivio.id,https://www.karivio.id}

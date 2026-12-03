@@ -10,6 +10,7 @@ AI CV Tailoring & ATS Resume Builder Engine for Karivio.
 import re
 import json
 import html
+from datetime import datetime
 from typing import Dict, List, Any, Optional, Tuple
 from core.templating import render_template
 
@@ -62,10 +63,28 @@ def _profile_corpus(profile: Dict[str, Any]) -> str:
         " ".join(str(s) for s in (profile.get("skills") or [])),
     ]
     for exp in (profile.get("experiences") or []):
-        parts.extend([exp.get("title", ""), exp.get("company", ""), exp.get("description", "")])
+        if isinstance(exp, dict):
+            parts.extend([exp.get("title"), exp.get("company"), exp.get("description")])
     for edu in (profile.get("education") or []):
-        parts.extend([edu.get("degree", ""), edu.get("field_of_study", ""), edu.get("school", "")])
-    return _normalize(" ".join(parts))
+        if isinstance(edu, dict):
+            parts.extend([edu.get("degree"), edu.get("field_of_study"), edu.get("school")])
+    return _normalize(" ".join(_as_text(x) for x in parts))
+
+
+def _as_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)):
+        return " ".join(_as_text(v) for v in value)
+    return str(value)
+
+
+def keyword_in_text(keyword: str, text: str) -> bool:
+    """Whole-word match, so "excel" does not count inside "excellent" or "java" inside "javascript"."""
+    low = (keyword or "").lower().strip()
+    if not low:
+        return False
+    return re.search(r"(?<![a-z0-9])" + re.escape(low) + r"(?![a-z0-9])", (text or "").lower()) is not None
 
 
 def extract_jd_keywords(job_description: str, job_title: str = "") -> List[str]:
@@ -174,8 +193,11 @@ def analyze_and_tailor_cv(
     without fabricating false experience.
     """
     p = _get_personal(profile)
-    exps = profile.get("experiences", []) or []
-    skills = [str(s).strip() for s in (profile.get("skills") or []) if str(s).strip()]
+    exps = [e for e in (profile.get("experiences", []) or []) if isinstance(e, dict)]
+    raw_skills = profile.get("skills") or []
+    if isinstance(raw_skills, str):
+        raw_skills = re.split(r"[,;\n]+", raw_skills)
+    skills = [str(s).strip() for s in raw_skills if str(s).strip()]
     corpus = _profile_corpus(profile)
 
     jd_keywords = extract_jd_keywords(job_description, job_title)
@@ -183,8 +205,7 @@ def analyze_and_tailor_cv(
     missing: List[str] = []
 
     for kw in jd_keywords:
-        low = kw.lower()
-        if low in corpus:
+        if keyword_in_text(kw, corpus):
             matched.append(_display_kw(kw))
         else:
             missing.append(_display_kw(kw))
@@ -227,17 +248,20 @@ def analyze_and_tailor_cv(
                 start_years.append(y)
         except Exception:
             pass
-    exp_years = max(1, 2026 - min(start_years)) if start_years else 3
+    # No dated experience means no years claim at all: inventing "3+ tahun" puts a false fact on the CV.
+    exp_years = max(1, datetime.now().year - min(start_years)) if start_years else 0
     m_hl = re.search(r"(\d+)\+?\s*(years|tahun)", p.get("headline", ""), flags=re.IGNORECASE)
     if m_hl:
         exp_years = max(exp_years, int(m_hl.group(1)))
+    years_tag = f" | {exp_years}+ Tahun Pengalaman" if exp_years else ""
+    years_phrase = f"pengalaman {exp_years}+ tahun" if exp_years else "fondasi"
 
     # Tailored Headline
     base_headline = p.get("headline", "").strip() or "Profesional Berpengalaman"
     target_role = job_title.strip()
     if target_role and target_role.lower() not in base_headline.lower():
         top_tags = " • ".join((matched[:3] or tailored_skills[:3]))
-        tailored_headline = f"{target_role} | {exp_years}+ Tahun Pengalaman" + (f" • {top_tags}" if top_tags else "")
+        tailored_headline = f"{target_role}{years_tag}" + (f" • {top_tags}" if top_tags else "")
     else:
         tailored_headline = base_headline
 
@@ -247,20 +271,21 @@ def analyze_and_tailor_cv(
     if target_role:
         comp_phrase = f" di {company.strip()}" if company.strip() else ""
         tailored_summary = (
-            f"Profesional {target_role} dengan pengalaman {exp_years}+ tahun yang teruji dalam "
+            f"Profesional {target_role} dengan {years_phrase} yang teruji dalam "
             f"{top_focus or 'operasional dan pelaporan strategis'}. "
             f"{base_about if base_about and len(base_about) > 30 else 'Terbiasa bekerja teliti, terstruktur, dan tepat waktu untuk mendukung target tim.'} "
             f"Siap berkontribusi langsung dalam peran {target_role}{comp_phrase} dengan standar akurasi tinggi."
         )
     else:
         tailored_summary = base_about or (
-            f"Profesional berpengalaman {exp_years}+ tahun dengan keahlian inti di {top_focus or 'bidang terkait'}."
+            (f"Profesional berpengalaman {exp_years}+ tahun" if exp_years else "Profesional")
+            + f" dengan keahlian inti di {top_focus or 'bidang terkait'}."
         )
 
     # Polish experience bullet points (clean formatting + prioritize relevant bullets)
     tailored_experiences = []
     for exp in exps:
-        raw_desc = (exp.get("description") or "").strip()
+        raw_desc = _as_text(exp.get("description")).strip()
         raw_lines = [ln.strip("•-* \t") for ln in re.split(r"[\n;]+", raw_desc) if ln.strip("•-* \t")]
         if not raw_lines and raw_desc:
             raw_lines = [raw_desc]

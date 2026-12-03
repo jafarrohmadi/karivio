@@ -60,9 +60,21 @@ class DiskFormFiles:
             raise PermissionDeniedError("Akses direktori ditolak.")
         return path
 
-    def save_upload(self, path: str, stream: BinaryIO) -> None:
+    def save_upload(self, path: str, stream: BinaryIO, max_bytes: int = 0) -> None:
+        """Copy in chunks and stop one byte past `max_bytes`, so an oversized upload is never written
+        to disk in full; the caller's size check then rejects it."""
+        if not max_bytes:
+            with open(path, "wb") as buffer:
+                shutil.copyfileobj(stream, buffer)
+            return
+        written = 0
         with open(path, "wb") as buffer:
-            shutil.copyfileobj(stream, buffer)
+            while written <= max_bytes:
+                chunk = stream.read(min(64 * 1024, max_bytes + 1 - written))
+                if not chunk:
+                    break
+                buffer.write(chunk)
+                written += len(chunk)
 
     def size(self, path: str) -> int:
         return os.path.getsize(path)

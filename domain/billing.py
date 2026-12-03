@@ -11,7 +11,6 @@ from domain.exceptions import DowngradeNotAllowedError, InvalidPlanError, PlanAl
 OFFICIAL_PRICES: Dict[str, int] = {
     "Gold": 49000,
     "Paket Gold": 49000,
-    "Pro Autopilot": 49000,
     "Platinum": 99000,
     "Paket Platinum": 99000,
     "Platinum Pro": 99000,
@@ -41,6 +40,15 @@ TIER_RANK_AND_PRICE: Dict[str, Tuple[int, int, str]] = {
     "ADMIN": (4, 149000, "Admin"),
 }
 
+# plan name -> tier. Every OFFICIAL_PRICES key must be here, with the tier whose price matches.
+PLAN_TIERS: Dict[str, str] = {
+    "Gold": "STANDAR", "Paket Gold": "STANDAR", "Standar": "STANDAR", "Gold Standar": "STANDAR",
+    "Gold Standard": "STANDAR", "Paket Standar": "STANDAR",
+    "Platinum": "PRO", "Paket Platinum": "PRO", "Platinum Pro": "PRO", "Lengkap": "PRO", "Paket Lengkap": "PRO",
+    "VIP": "VIP", "Paket VIP": "VIP", "Paket VIP Unlimited": "VIP", "VIP Terima Beres": "VIP",
+    "Paket Terima Beres": "VIP", "Terima Beres": "VIP", "VIP Full Service": "VIP", "Full Service": "VIP",
+}
+
 MIN_UPGRADE_AMOUNT = 1000
 # Plans that are announced but cannot be bought yet. They keep their entitlements, so an admin can still
 # grant one and an invoice created earlier is still honoured when it is confirmed.
@@ -51,12 +59,12 @@ MAX_PENDING_INVOICES = 3
 
 
 def plan_name_to_tier(plan_name: str) -> str:
-    low = (plan_name or "").lower()
-    if any(k in low for k in ("vip", "terima beres", "full service")):
-        return "VIP"
-    if any(k in low for k in ("platinum", "lengkap", "pro")):
-        return "PRO"
-    return "STANDAR"
+    """Tier for a catalog plan name. Exact lookup only: substring guesses ("pro" in the name) let a
+    cheap plan name grant a higher tier."""
+    tier = PLAN_TIERS.get((plan_name or "").strip())
+    if tier is None:
+        raise InvalidPlanError("Paket langganan tidak valid.")
+    return tier
 
 
 @dataclass(frozen=True)
@@ -107,13 +115,9 @@ REFERRAL_BONUS_QUOTA = 10
 
 
 def tier_for_plan(plan_name: str) -> str:
-    """Tier granted when an invoice for `plan_name` is confirmed."""
-    low = (plan_name or "").lower()
-    if any(k in low for k in ("terima beres", "vip", "full service")):
-        return "VIP"
-    if any(k in low for k in ("lengkap", "platinum", "pro", "autopilot")):
-        return "PRO"
-    return "STANDAR"
+    """Tier granted when an invoice for `plan_name` is confirmed. Invoices store the catalog name;
+    an unknown legacy name falls back to the lowest paid tier, never a higher one."""
+    return PLAN_TIERS.get((plan_name or "").strip(), "STANDAR")
 
 
 def referral_commission(paid_amount: int) -> int:

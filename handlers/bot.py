@@ -4,7 +4,7 @@ handlers/bot.py
 Autopilot controller: start/stop, status, logs, Karivio Shield limits and the trial portal lock.
 Rules live in domain/bot.py and domain/entitlements.py; flows in application/usecases/bot/.
 """
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Query
 
 from application.usecases.bot.bot import (
     ClearBotLogs,
@@ -71,7 +71,7 @@ def api_bot_status(request: Request, usecase: GetBotStatus = Depends(bot_status_
 
 
 @router.get("/api/logs")
-def api_get_logs(request: Request, limit: int = 50, usecase: GetRecentLogs = Depends(recent_logs_usecase)):
+def api_get_logs(request: Request, limit: int = Query(50, ge=1, le=500), usecase: GetRecentLogs = Depends(recent_logs_usecase)):
     user = require_user(get_current_user(request))
     return {"status": "success", "logs": usecase.execute(user["id"], limit)}
 

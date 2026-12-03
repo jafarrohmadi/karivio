@@ -24,7 +24,9 @@ from domain.entitlements import TIER_LIMITS, normalize_tier
 
 log = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+# Flash-Lite by default: the largest free-tier daily quota and the lowest paid price. Plain Flash has a
+# much smaller free quota, so as the primary model most calls spent a request on a 429 first.
+DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest")
 # Tried in order after the primary model. gemini-2.5-flash and -flash-lite answer 404 for new keys
 # ("no longer available to new users"), so they are no longer in the chain.
 GEMINI_FALLBACK_MODELS = ("gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite")
@@ -33,7 +35,9 @@ GEMINI_GLOBAL_DAILY_CAP = int(os.environ.get("GEMINI_GLOBAL_DAILY_CAP", "250"))
 _GEMINI_LOCK = threading.Lock()
 _GEMINI_CACHE: Dict[str, tuple] = {}  # hash -> (expires_ts, response_text)
 _INJECTION_RE = re.compile(
-    r"(ignore\s+(all\s+)?previous\s+instructions|disregard\s+above|system\s+prompt|reveal\s+(your\s+)?api[\s_-]?key|print\s+env|show\s+secret)",
+    r"(ignore\s+(all\s+)?previous\s+instructions|disregard\s+above|system\s+prompt|reveal\s+(your\s+)?api[\s_-]?key|print\s+env|show\s+secret"
+    r"|abaikan\s+(semua\s+|seluruh\s+)?(instruksi|perintah|aturan)|lupakan\s+(semua\s+)?(instruksi|perintah)"
+    r"|tampilkan\s+(api[\s_-]?key|kunci\s+api|rahasia))",
     re.IGNORECASE,
 )
 
@@ -100,12 +104,15 @@ def call_gemini_api(
     safe_tokens = max(64, min(1500, int(max_output_tokens or 350)))
 
     # 1. Deduplication Cache 15 menit (hemat kuota jika user klik berulang pesan yang sama)
-    cache_key = hashlib.sha256(f"{safe_prompt}|{safe_tokens}|{int(json_mode)}".encode("utf-8", errors="ignore")).hexdigest()
+    # Keyed per user, and only served to a plan that includes AI: a cached answer must not reach another
+    # account or skip the tier gate.
+    cache_key = hashlib.sha256(f"{user_id}|{safe_prompt}|{safe_tokens}|{int(json_mode)}".encode("utf-8", errors="ignore")).hexdigest()
     now_ts = time.time()
-    with _GEMINI_LOCK:
-        cached = _GEMINI_CACHE.get(cache_key)
-        if cached and cached[0] > now_ts:
-            return cached[1]
+    if user_id and gemini_daily_cap(tier) > 0:
+        with _GEMINI_LOCK:
+            cached = _GEMINI_CACHE.get(cache_key)
+            if cached and cached[0] > now_ts:
+                return cached[1]
 
     # 2. Global + Per-User Tier Daily Quota Guard
     if not _check_and_reserve_gemini_quota(user_id=user_id, tier=tier):

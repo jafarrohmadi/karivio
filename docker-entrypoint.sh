@@ -63,4 +63,6 @@ echo "Applying database migrations..."
 python3 -m alembic upgrade head
 
 echo "Starting Uvicorn ASGI server..."
-exec uvicorn server:app --host 0.0.0.0 --port "${PORT:-8000}"
+# Behind a reverse proxy in another container, set FORWARDED_ALLOW_IPS to its address so client IPs
+# (trial and login rate limits) are the real ones, not the proxy's.
+exec uvicorn server:app --host 0.0.0.0 --port "${PORT:-8000}" --proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-127.0.0.1}"

@@ -35,54 +35,37 @@ def parse_hr_message(raw_text: str, subject: str = "", company_hint: str = "", r
     combined = f"{subject}\n{raw_text}".strip()
     low = combined.lower()
 
-    status = "INTERVIEW"
-    status_label = "Undangan Interview"
-    if re.search(r"offering letter|job offer|penawaran kerja|surat penawaran|pleased to offer|selamat.*diterima", low):
+    # No recognised stage keyword means "no stage change": the old INTERVIEW default turned a plain
+    # "terima kasih telah melamar" into an interview and could move an OFFER card backwards.
+    status = "APPLIED"
+    status_label = "Pesan HRD"
+    if re.search(r"offering letter|job offer|penawaran kerja|surat penawaran|pleased to offer"
+                 r"|selamat.{0,40}(anda\s+)?diterima\s+(bekerja|sebagai|di\s+posisi|menjadi)", low):
         status = "OFFER"
         status_label = "Job Offer / Penawaran"
-    elif re.search(r"unfortunately|regret to inform|belum dapat melanjutkan|belum berjodoh|belum sesuai|tidak dapat melanjutkan|moved forward with other|decided not to proceed|mohon maaf.*belum", low):
+    elif re.search(r"unfortunately|regret to inform|belum dapat melanjutkan|belum berjodoh|belum sesuai|tidak dapat melanjutkan"
+                   r"|moved forward with other|decided not to proceed|mohon maaf.{0,60}belum\s+(dapat|bisa)\s+(melanjutkan|memproses)", low):
         status = "REJECTED"
         status_label = "Ditolak / Belum Lolos"
-    elif re.search(r"interview|wawancara|psikotes|technical test|user interview|hr interview|google meet|zoom\.us|teams\.microsoft|undang.*tes", low):
+    elif re.search(r"interview|wawancara|psikotes|technical test|user interview|hr interview|google meet|meet\.google\.com|zoom\.us|teams\.microsoft|teams\.live|undang.*tes", low):
         status = "INTERVIEW"
         status_label = "Undangan Interview / Tes"
     elif re.search(r"shortlisted|seleksi administrasi|tahap screening|reviewing your application|sedang ditinjau", low):
         status = "SCREENING"
         status_label = "Tahap Screening"
 
-    date_iso = ""
-    now = _dt.now()
-    m_iso = re.search(r"\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})\b", combined)
-    m_dmy = re.search(r"\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b", combined)
-    m_txt = re.search(
-        r"\b(\d{1,2})\s+(januari|jan|january|februari|feb|february|maret|mar|march|april|apr|mei|may|juni|jun|june|juli|jul|july|agustus|agu|agt|aug|august|september|sep|sept|oktober|okt|oct|october|november|nov|desember|des|dec|december)(?:\s+(20\d{2}))?\b",
-        low,
-    )
-    if m_iso:
-        date_iso = f"{int(m_iso.group(1)):04d}-{int(m_iso.group(2)):02d}-{int(m_iso.group(3)):02d}"
-    elif m_dmy:
-        date_iso = f"{int(m_dmy.group(3)):04d}-{int(m_dmy.group(2)):02d}-{int(m_dmy.group(1)):02d}"
-    elif m_txt:
-        d = int(m_txt.group(1))
-        mo = MONTH_MAP_ID.get(m_txt.group(2), now.month)
-        yr = int(m_txt.group(3)) if m_txt.group(3) else now.year
-        date_iso = f"{yr:04d}-{mo:02d}-{d:02d}"
-
-    time_str = ""
-    m_tm = re.search(r"\b([01]?\d|2[0-3])[:.]([0-5]\d)\s*(wib|wita|wit|am|pm)?\b", low)
-    if m_tm:
-        hh, mm = int(m_tm.group(1)), int(m_tm.group(2))
-        ampm = (m_tm.group(3) or "").lower()
-        if ampm == "pm" and hh < 12:
-            hh += 12
-        elif ampm == "am" and hh == 12:
-            hh = 0
-        time_str = f"{hh:02d}:{mm:02d}"
+    date_iso = _parse_message_date(combined, low, _dt.now())
+    time_str, tz = _parse_message_time(low)
 
     meeting_link = ""
-    m_lnk = re.search(r"https?://(?:meet\.google\.com|[\w.-]*zoom\.us|teams\.microsoft\.com)/[^\s<>\"')]+", combined, re.I)
+    m_lnk = re.search(
+        r"(?:https?://)?(?<![\w.-])(?:meet\.google\.com|(?:[\w-]+\.)*zoom\.us|teams\.(?:microsoft|live)\.com)/[^\s<>\"')]+",
+        combined, re.I,
+    )
     if m_lnk:
         meeting_link = m_lnk.group(0).rstrip(".,;)")
+        if not meeting_link.lower().startswith(("http://", "https://")):
+            meeting_link = "https://" + meeting_link
 
     company = (company_hint or "").strip()
     if not company:
@@ -100,10 +83,72 @@ def parse_hr_message(raw_text: str, subject: str = "", company_hint: str = "", r
         "status_label": status_label,
         "date": date_iso,
         "time": time_str,
+        "tz": tz,
         "meeting_link": meeting_link,
         "company": company,
         "role": role,
     }
+
+_MONTH_RE = (r"januari|jan|january|februari|feb|february|maret|mar|march|april|apr|mei|may|juni|jun|june|juli|jul|july"
+             r"|agustus|agu|agt|aug|august|september|sept|sep|oktober|okt|oct|october|november|nov|desember|des|dec|december")
+
+
+def _valid_date(yr: int, mo: int, d: int, now, explicit_year: bool) -> str:
+    from datetime import date as _date
+    try:
+        value = _date(yr, mo, d)
+    except ValueError:
+        return ""
+    if not explicit_year and (now.date() - value).days > 7:
+        # "5 Januari" read in December means next January.
+        try:
+            value = _date(yr + 1, mo, d)
+        except ValueError:
+            return ""
+    return value.isoformat()
+
+
+def _parse_message_date(combined: str, low: str, now) -> str:
+    """Interview date. The written-out date wins over an ISO date, which in pasted emails is often the
+    send date. Accepts 3 Juni 2026, June 3 2026, 03/06/2026, 03.06.2026, 2026-06-03, besok and lusa."""
+    from datetime import timedelta as _td
+    m = re.search(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH_RE})\b\.?(?:,?\s+(20\d{{2}}))?", low)
+    if m:
+        return _valid_date(int(m.group(3) or now.year), MONTH_MAP_ID[m.group(2)], int(m.group(1)), now, bool(m.group(3)))
+    m = re.search(rf"\b({_MONTH_RE})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(20\d{{2}}))?", low)
+    if m:
+        return _valid_date(int(m.group(3) or now.year), MONTH_MAP_ID[m.group(1)], int(m.group(2)), now, bool(m.group(3)))
+    m = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b", combined)
+    if m:
+        return _valid_date(int(m.group(3)), int(m.group(2)), int(m.group(1)), now, True)
+    m = re.search(r"\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})\b", combined)
+    if m:
+        return _valid_date(int(m.group(1)), int(m.group(2)), int(m.group(3)), now, True)
+    if re.search(r"\blusa\b|day after tomorrow", low):
+        return (now + _td(days=2)).date().isoformat()
+    if re.search(r"\bbesok\b|\btomorrow\b", low):
+        return (now + _td(days=1)).date().isoformat()
+    return ""
+
+
+def _parse_message_time(low: str) -> Tuple[str, str]:
+    """(HH:MM, time zone). A bare "3.50" (e.g. "IPK minimal 3.50") or a date like 15.06.2026 is not a
+    time: it needs "pukul/jam/at" before it or a zone / AM-PM after it."""
+    text = re.sub(r"\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b", " ", low)
+    m = re.search(r"(?:pukul|jam|pkl\.?|at)\s*([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\s*(wib|wita|wit|am|pm)?\b", text)
+    if not m:
+        m = re.search(r"\b([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\s*(wib|wita|wit|am|pm)\b", text)
+    if not m:
+        return "", ""
+    hh, mm = int(m.group(1)), int(m.group(2) or 0)
+    suffix = (m.group(3) or "").lower()
+    if suffix == "pm" and hh < 12:
+        hh += 12
+    elif suffix == "am" and hh == 12:
+        hh = 0
+    tz = suffix.upper() if suffix in ("wib", "wita", "wit") else ""
+    return f"{hh:02d}:{mm:02d}", tz
+
 
 _UNANSWERED = "[sesuaikan jawaban Anda]"
 
@@ -211,8 +256,9 @@ class _CandidateFacts:
             exp_desc_str = str(profile.get("summary") or pi.get("summary") or "").strip()[:260]
 
         # Ekspektasi gaji
-        raw_sal = re.sub(r"[^0-9]", "", str(profile.get("expected_salary") or pi.get("expected_salary") or ""))
-        sal_str = f"Rp {int(raw_sal):,}".replace(",", ".") + " / bulan (negotiable)" if raw_sal and int(raw_sal) >= 500000 else "[isi ekspektasi gaji]"
+        from domain.bot import parse_salary_int
+        raw_sal = parse_salary_int(profile.get("expected_salary") or pi.get("expected_salary"))
+        sal_str = f"Rp {raw_sal:,}".replace(",", ".") + " / bulan (negotiable)" if raw_sal >= 500000 else "[isi ekspektasi gaji]"
         notice_val = str(profile.get("notice_period") or pi.get("notice_period") or "").strip()
         if not notice_val:
             notice_val = "1 bulan (notice period, negotiable)" if is_currently_working else "Dapat mulai bekerja segera"

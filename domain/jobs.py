@@ -7,16 +7,23 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Set, Tuple
 
 
+def _has_word(keyword: str, text: str) -> bool:
+    """Whole-word match: a plain substring check counted "excel" in "excellent" and "git" in "digital"."""
+    low = (keyword or "").lower().strip()
+    return bool(low) and re.search(r"(?<![a-z0-9])" + re.escape(low) + r"(?![a-z0-9])", (text or "").lower()) is not None
+
+
 def compute_match(jd_keywords: List[str], corpus: str, job_title: str, display: Callable[[str], str]) -> Dict[str, Any]:
     """Score how well a profile `corpus` covers a job's keywords (35-98), falling back to title overlap."""
-    matched = [display(kw) for kw in jd_keywords if kw.lower() in corpus]
-    missing = [display(kw) for kw in jd_keywords if kw.lower() not in corpus]
+    hit = [_has_word(kw, corpus) for kw in jd_keywords]
+    matched = [display(kw) for kw, ok in zip(jd_keywords, hit) if ok]
+    missing = [display(kw) for kw, ok in zip(jd_keywords, hit) if not ok]
     if jd_keywords:
         ratio = len(matched) / len(jd_keywords)
         score = max(35, min(98, int(round(42 + ratio * 56))))
     else:
         tokens = [w for w in job_title.lower().split() if len(w) >= 3]
-        hits = sum(1 for w in tokens if w in corpus)
+        hits = sum(1 for w in tokens if _has_word(w, corpus))
         score = max(48, min(92, int(round(55 + (hits / max(1, len(tokens))) * 35))))
     label = (
         "Sangat Cocok" if score >= 80
@@ -39,12 +46,12 @@ def discovery_query(profile: Dict[str, Any], personal: Dict[str, Any], keyword: 
     """Fill in a job search from the profile: headline as keyword, city as area, expected salary as floor."""
     kw = (keyword or "").strip()
     if not kw:
-        kw = (personal.get("headline") or "Finance Accounting").split("|")[0].split("-")[0].strip() or "Finance Accounting"
+        kw = (personal.get("headline") or "Finance Accounting").split("|")[0].split(" - ")[0].strip() or "Finance Accounting"
     loc = (location or personal.get("city") or "Jakarta").strip()
     lim = max(4, min(20, int(limit or 12)))
     if not min_salary:
-        digits = re.sub(r"[^0-9]", "", str(profile.get("expected_salary") or personal.get("expected_salary") or ""))
-        min_salary = int(digits) if digits else 0
+        from domain.bot import parse_salary_int
+        min_salary = parse_salary_int(profile.get("expected_salary") or personal.get("expected_salary"))
     return DiscoveryQuery(kw, loc, lim, min_salary)
 
 
@@ -113,7 +120,7 @@ def score_and_rank_jobs(live_jobs: List[Dict[str, str]], corpus) -> List[Dict[st
     scored_jobs = []
     for j in live_jobs:
         tokens = [w for w in j.get("title", "").lower().replace("&", " ").split() if len(w) >= 3]
-        hits = sum(1 for t in tokens if t in corpus)
+        hits = sum(1 for t in tokens if _has_word(t, corpus))
         sc = max(58, min(96, int(round(62 + (hits / max(1, len(tokens))) * 32))))
         scored_jobs.append({
             **j,

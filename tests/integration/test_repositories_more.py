@@ -28,7 +28,7 @@ def test_trial_activates_once_and_locks_the_whatsapp_number(db, make_user):
 
 def test_paid_user_cannot_claim_a_trial(db, make_user):
     paid = make_user(tier="STANDAR")
-    res = db.users.activate_user_trial(paid, days=7, whatsapp="")
+    res = db.users.activate_user_trial(paid, days=7, whatsapp="0812" + datetime.now().strftime("%H%M%S%f")[:8])
     assert res["ok"] is False and res["reason"] == "already_claimed"
     assert db.users.get_user_by_id(paid)["tier"] == "STANDAR"
 

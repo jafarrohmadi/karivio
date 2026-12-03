@@ -85,7 +85,9 @@ class CreateApplication:
             return CreateApplicationResult(False, existing.get("job_id", job_id), title, company, existing)
 
         platform = cmd.platform.strip()
-        self._apps.record(
+        # record() merges into an existing title+company row and returns that row's id; reporting the
+        # freshly generated id instead gave the client an id that does not exist (404 on later edits).
+        recorded_id = self._apps.record(
             cmd.user_id,
             job_id=job_id,
             platform=platform,
@@ -97,6 +99,7 @@ class CreateApplication:
             notes=cmd.notes.strip(),
             salary_range=cmd.salary_range.strip(),
         )
+        job_id = recorded_id if isinstance(recorded_id, str) and recorded_id else job_id
         source = "extension" if "ext_" in job_id else "user"
         self._activity.record(source, "APPLY_RECORDED", f"Lamaran dicatat: {title} di {company} ({platform}) oleh user {cmd.user_id}", user_id=cmd.user_id)
         return CreateApplicationResult(True, job_id, title, company)

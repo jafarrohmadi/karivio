@@ -149,7 +149,7 @@ def test_save_profile_remembers_the_pin_and_reports_vault_state():
     store, keys, act = FakeStore(), FakeKeyring(), FakeActivity()
     uc = SaveProfile(store, keys, FakeConfig(), act)
     assert uc.execute(USER, {"vault_key": " 1234 ", "profile": {"personal_info": {"full_name": "Budi S"}}}, None) is True
-    assert keys.keys == {"u1": "1234"} and store.saved[0][1] == " 1234 "
+    assert keys.keys == {"u1": "1234"} and store.saved[0][1] == "1234"  # same PIN the keyring keeps
     assert act.events[0][1] == "PROFILE_UPDATE" and "Budi S" in act.events[0][2] and act.events[0][3] == "u1"
 
 

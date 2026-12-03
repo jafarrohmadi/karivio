@@ -15,7 +15,21 @@ _NOISE_MARKERS = ("Traceback", "File \"/", "playwright._impl", "ERR_NAME_NOT_RES
 
 
 def parse_salary_int(raw: Any) -> int:
-    digits = re.sub(r"[^0-9]", "", str(raw or ""))
+    """Monthly salary in rupiah. A range ("8.000.000 - 10.000.000") gives its lower end, and "juta"/"jt"
+    multiplies: joining every digit used to turn a range into 800000010000000."""
+    if isinstance(raw, (int, float)):
+        return max(0, int(raw))
+    text = str(raw or "").lower()
+    m = re.search(r"(\d[\d.,]*)\s*(juta|jt)?", text)
+    if not m:
+        return 0
+    num, unit = m.group(1).rstrip(".,"), m.group(2)
+    if unit:
+        try:
+            return int(round(float(num.replace(",", ".")) * 1_000_000))
+        except ValueError:
+            return 0
+    digits = re.sub(r"[^0-9]", "", num)
     return int(digits) if digits else 0
 
 
@@ -41,7 +55,8 @@ def remaining_quota(daily_quota: int, today_applied: int) -> int:
 
 
 def cap_daily_quota(requested: int, plan_quota: int) -> int:
-    return max(MIN_DAILY_QUOTA_SETTING, min(plan_quota, requested))
+    # Never above the plan: a 3/day trial used to be raised to the 5/day minimum.
+    return min(plan_quota, max(min(MIN_DAILY_QUOTA_SETTING, plan_quota), requested))
 
 
 def usage_by_portal(by_platform: Dict[str, int]) -> Dict[str, int]:

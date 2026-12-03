@@ -85,10 +85,19 @@ class UserRepository:
         from datetime import timedelta as _td
         norm_wa = self._normalize_wa(whatsapp)
         exp_dt = datetime.now() + _td(days=max(1, int(days)))
+        if not norm_wa:
+            # The WhatsApp claim is the main anti-multi-account lock: no number, no trial.
+            return {
+                "ok": False,
+                "reason": "wa_required",
+                "detail": "Nomor WhatsApp yang valid wajib diisi di profil untuk mengaktifkan Trial Gratis.",
+            }
         with self.db.get_conn() as conn:
             cur = conn.cursor()
             if norm_wa:
                 wa_key = phone_claim_key(norm_wa, self.db.claim_salt)
+                # Serialise concurrent activations for the same number until this transaction ends.
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (wa_key,))
                 cur.execute("SELECT user_id FROM trial_claims WHERE claim_key = %s", (wa_key,))
                 existing = cur.fetchone()
                 if existing and existing[0] != user_id:

@@ -40,6 +40,7 @@ def _detect_language(text: str, requested: str = "auto") -> str:
         for w in (
             "requirements", "responsibilities", "qualifications",
             "apply", "send your cv", "resume", "hiring", "looking for",
+            "we are", "send cv", "experience", "years of", "salary",
         )
         if w in low
     )
@@ -51,7 +52,7 @@ def _detect_language(text: str, requested: str = "auto") -> str:
         )
         if w in low
     )
-    return "en" if en_hits > id_hits + 1 else "id"
+    return "en" if en_hits > id_hits else "id"
 
 
 def _guess_title_and_company(text: str, custom_title: str = "", custom_company: str = "") -> tuple[str, str]:
@@ -74,7 +75,8 @@ def _guess_title_and_company(text: str, custom_title: str = "", custom_company: 
             title = m_pos.group(1).strip(" .,-")
         elif lines:
             for ln in lines[:4]:
-                if len(ln) <= 65 and "@" not in ln and not re.match(r"^lowongan\s+kerja", ln, re.IGNORECASE):
+                if (len(ln) <= 65 and "@" not in ln and not re.match(r"^lowongan\s+kerja", ln, re.IGNORECASE)
+                        and not _SUBJECT_HINT_RE.search(ln) and not re.match(r"^(subject|subjek|perihal)\b", ln, re.IGNORECASE)):
                     title = ln
                     break
 
@@ -117,20 +119,12 @@ def _build_local_email_draft(
     m_sub = _SUBJECT_HINT_RE.search(job_text or "")
     if m_sub:
         hint = m_sub.group(1).strip().strip('"\'[]()')
-        subject = hint
-        for token, val in (
-            ("nama lengkap", full_name),
-            ("nama_lengkap", full_name),
-            ("namalengkap", full_name),
-            ("full name", full_name),
-            ("fullname", full_name),
-            ("nama", full_name),
-            ("name", full_name),
-            ("posisi", title),
-            ("position", title),
-            ("role", title),
-        ):
-            subject = re.sub(re.escape(token), val, subject, flags=re.IGNORECASE)
+        # One pass: replacing token by token rewrote text inserted earlier (a name containing "role").
+        subject = re.sub(
+            r"nama[\s_]*lengkap|full[\s_]*name|nama|name|posisi|position|role",
+            lambda m: full_name if m.group(0).lower().startswith(("nama", "name", "full")) else title,
+            hint, flags=re.IGNORECASE,
+        )
         if full_name.lower() not in subject.lower():
             subject = f"{title} - {full_name}"
     else:

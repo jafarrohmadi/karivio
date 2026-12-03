@@ -104,7 +104,7 @@ def add_log(msg: str, source: str = "bot", event_type: str = "SYSTEM", user_id: 
 unlocked_vault_keys: Dict[str, str] = {}
 def get_active_vault_key(user: Optional[dict] = None, request: Optional[Request] = None) -> Optional[str]:
     if request:
-        hdr_key = request.headers.get("X-Vault-Key") or request.query_params.get("vault_key")
+        hdr_key = request.headers.get("X-Vault-Key")
         if hdr_key:
             return hdr_key.strip()
     uid = user["id"] if user and user.get("id") else "demo"

@@ -38,7 +38,7 @@ FREE = {"id": "u2", "tier": "UNPAID"}
 
 # ---- domain ------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("raw,expected", [("Rp 8.000.000", 8_000_000), ("8jt", 8), (None, 0), ("", 0), ("abc", 0), (9000000, 9_000_000)])
+@pytest.mark.parametrize("raw,expected", [("Rp 8.000.000", 8_000_000), ("8jt", 8_000_000), ("Rp 8.000.000 - 10.000.000", 8_000_000), ("8,5 juta", 8_500_000), (None, 0), ("", 0), ("abc", 0), (9000000, 9_000_000)])
 def test_parse_salary_int(raw, expected):
     assert parse_salary_int(raw) == expected
 
@@ -70,6 +70,7 @@ def test_usage_is_grouped_per_portal_and_unknown_portals_are_ignored():
 def test_quota_helpers():
     assert remaining_quota(20, 5) == 15 and remaining_quota(20, 20) == 1 and remaining_quota(20, 99) == 1
     assert cap_daily_quota(1, 20) == 5 and cap_daily_quota(50, 20) == 20 and cap_daily_quota(12, 20) == 12
+    assert cap_daily_quota(1, 3) == 3 and cap_daily_quota(10, 3) == 3
 
 
 def test_status_log_lines_drop_stack_trace_noise_and_keep_oldest_first():

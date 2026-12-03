@@ -19,6 +19,7 @@ from domain.career_guard import validate_career_domain
 from domain.entities.application import Application
 from domain.exceptions import ValidationFailedError
 from domain.tracker import (
+    next_status,
     append_note,
     build_sync_note,
     downgrade_to_screening_if_questionnaire,
@@ -101,8 +102,9 @@ class SyncHrMessage:
 
         if matched:
             action, job_id = "updated", matched.job_id
-            self._apps.update_status(uid, job_id, parsed["status"], append_note(matched.notes, note), parsed["date"] or None)
-            job = {"job_id": job_id, "title": matched.title, "company": matched.company, "status": parsed["status"]}
+            new_status = next_status(matched.status, parsed["status"])
+            self._apps.update_status(uid, job_id, new_status, append_note(matched.notes, note), parsed["date"] or None)
+            job = {"job_id": job_id, "title": matched.title, "company": matched.company, "status": new_status}
         else:
             action, job_id = "created", self._new_job_id()
             title = parsed["role"] or (subject[:60] if subject else "Posisi dari Email HRD")

@@ -24,11 +24,21 @@ async function apiFetch(path, options = {}) {
   const order = await getBackendOrder();
   let lastErr;
   for (const base of order) {
+    let res;
     try {
-      const res = await fetch(`${base}${path}`, opts);
-      if (res.ok) { activeBackendUrl = base; return await res.json(); }
-      lastErr = new Error(`HTTP ${res.status}`);
-    } catch (e) { lastErr = e; }
+      res = await fetch(`${base}${path}`, opts);
+    } catch (e) { lastErr = e; continue; } // only an unreachable server moves on to the next backend
+    activeBackendUrl = base;
+    if (res.ok) return await res.json();
+    // An HTTP error is the server's answer: retrying another backend would repeat POSTs (in dev the two
+    // defaults are the same server) and hide the reason. Keep status and detail for the caller.
+    let detail = "";
+    try { const body = await res.json(); detail = (body && (body.detail || body.message)) || ""; } catch (_) {}
+    if (typeof detail !== "string") detail = JSON.stringify(detail);
+    const err = new Error(`API ${res.status}: ${detail || res.statusText || "error"}`);
+    err.status = res.status;
+    err.detail = detail;
+    throw err;
   }
   throw lastErr;
 }
@@ -300,6 +310,14 @@ async function buildPrioritizedQueue(rawJobs) {
 }
 
 async function startAutopilot(searchTabId, platformHint) {
+  // A second start while a session runs used to leave the old alarms, worker tab and scan loop alive,
+  // so two processNext chains fought over workerTabId. Close the old worker tab; the new runId makes the
+  // old loops exit.
+  const prev = await getState();
+  if (prev.active && prev.workerTabId) chrome.tabs.remove(prev.workerTabId).catch(() => {});
+  chrome.alarms?.clear("karivio_next_job");
+  chrome.alarms?.clear("karivio_job_timeout");
+  const runId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const { karivio_autopilot_max, karivio_target_platform } = await store.get(["karivio_autopilot_max", "karivio_target_platform"]);
   let plat = platformHint || karivio_target_platform || "jobstreet";
   try {
@@ -308,12 +326,12 @@ async function startAutopilot(searchTabId, platformHint) {
     if (tabUrl) plat = detectPlatformFromUrl(tabUrl);
   } catch (e) {}
 
-  await setState({ ...DEFAULT_STATE, active: true, platform: plat, searchTabId, max: karivio_autopilot_max || 10, startedAt: Date.now() });
+  await setState({ ...DEFAULT_STATE, active: true, runId, platform: plat, searchTabId, max: karivio_autopilot_max || 10, startedAt: Date.now() });
   status(`Memindai daftar lowongan ${platformDisplayName(plat)}...`);
   for (let i = 0; i < 20; i++) {
     await new Promise((r) => setTimeout(r, 1500));
     const s = await getState();
-    if (!s.active) return;
+    if (!s.active || s.runId !== runId) return;
     let res = null;
     try { res = await chrome.tabs.sendMessage(searchTabId, { action: "COLLECT_JOBS" }); } catch (e) {}
     if (res && res.jobs && res.jobs.length) {
@@ -368,6 +386,8 @@ function isPortalLoginUrl(url) {
   return LOGIN_URL_RE.test(String(url || ""));
 }
 
+// true = signed in, false = the server says the session is gone, null = could not tell (network error,
+// 5xx, 429 during a deploy). Only false may log the extension out; null must not wipe the token.
 async function isKarivioAuthenticated() {
   try {
     const order = await getBackendOrder();
@@ -377,19 +397,30 @@ async function isKarivioAuthenticated() {
           headers: await authHeaders(),
           credentials: "include",
         });
+        activeBackendUrl = base;
+        if (res.status === 401) return false;
         if (res.ok) {
-          activeBackendUrl = base;
           const data = await res.json();
           return Boolean(data && data.authenticated);
         }
+        return null;
       } catch (e) {}
     }
   } catch (e) {}
-  return false;
+  return null;
 }
 
+async function revokeServerToken() {
+  // Removing only the local copy left the bearer token valid on the server.
+  const { karivio_token } = await store.get(["karivio_token"]);
+  if (!karivio_token) return;
+  try {
+    await fetch(`${activeBackendUrl}/api/auth/logout`, { method: "POST", headers: { Authorization: `Bearer ${karivio_token}` }, credentials: "omit" });
+  } catch (_) {}
+}
 async function forceLogout(reason = "Sesi Karivio berakhir / logout. Autopilot dihentikan.") {
   await stopAutopilot(reason, { keepWorkerTab: false });
+  await revokeServerToken();
   await store.remove(["karivio_token"]);
   broadcast({ action: "FORCE_LOGOUT", reason });
 }
@@ -510,8 +541,11 @@ async function processNext() {
 
   // cek apakah sesi Karivio masih login
   const authed = await isKarivioAuthenticated();
-  if (!authed) {
+  if (authed === false) {
     return forceLogout("Sesi Karivio terputus / logout. Autopilot dihentikan.");
+  }
+  if (authed === null) {
+    return stopAutopilot("Server Karivio tidak dapat dihubungi. Autopilot dijeda; coba lagi beberapa saat lagi.", { keepWorkerTab: true });
   }
 
   // Karivio Shield: batas aman per jam per portal agar akun tidak kena cooldown/rate-limit
@@ -560,7 +594,7 @@ async function processNext() {
         }
       } catch (trialErr) {
         const msg = String(trialErr && trialErr.message ? trialErr.message : trialErr || "");
-        if (msg.includes("Trial Gratis") || msg.includes("403")) {
+        if ((trialErr && trialErr.status === 403) || msg.includes("Trial Gratis")) {
           return stopAutopilot(msg.replace(/^API\s+\d+:\s*/i, ""));
         }
       }
@@ -573,8 +607,10 @@ async function processNext() {
         `[Karivio Shield] Batas aman harian ${platformDisplayName(platKey)} (${pUsed[platKey]}/${pCaps[platKey]}) tercapai agar akun tidak kena cooldown. Silakan lanjutkan di ${altPortals}!`
       );
     }
-  } catch (e) {}
-
+  } catch (e) {
+    // Fail closed: without the server's quota and cap numbers the Shield limits cannot be checked.
+    return stopAutopilot(`[Karivio Shield] Gagal memeriksa kuota & batas aman (${String((e && e.message) || e)}). Autopilot dijeda.`, { keepWorkerTab: true });
+  }
   const queue = [...s.queue];
   const job = queue.shift();
   if (!job) {
@@ -588,6 +624,9 @@ async function processNext() {
     status("Lowongan skor 80+ habis — otomatis menurunkan standar ke skor 70+...");
   }
   const workerUrl = s.platform === "jobstreet" ? `${job.url}/apply` : job.url;
+  // Stop may have been pressed during the network checks above.
+  const latest = await getState();
+  if (!latest.active || latest.runId !== s.runId) return;
   const tab = await chrome.tabs.create({ url: workerUrl, active: true });
   await setState({ queue, current: job, workerTabId: tab.id, lastMatchTier: job.match_tier || s.lastMatchTier || "80+" });
   const scoreTag = job.match_score ? `Skor ${job.match_score}% • ` : "";
@@ -686,8 +725,11 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   }
 
   // 3. Tab pekerja keluar dari portal aktif ke situs karir perusahaan eksternal
-  const hostRe = s.platform === "linkedin" ? /linkedin\./i : s.platform === "glints" ? /glints\./i : /jobstreet\./i;
-  if (tabId === s.workerTabId && !hostRe.test(url)) {
+  const hostRe = s.platform === "linkedin" ? /(^|\.)linkedin\./i : s.platform === "glints" ? /(^|\.)glints\./i : /(^|\.)jobstreet\./i;
+  let workerHost = "";
+  try { workerHost = new URL(url).hostname; } catch (_) {}
+  // Test the hostname, not the whole URL: "company.com/?ref=jobstreet.com" is not on the portal.
+  if (tabId === s.workerTabId && workerHost && !hostRe.test(workerHost)) {
     finishJob({ status: "skipped", reason: "Lamar di situs perusahaan" });
   }
 });
@@ -765,7 +807,7 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
       );
       return true;
     case "SOLVE_QUESTION":
-      reply(apiFetch("/api/questions/ai-draft", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: req.question, options: req.options || [] }) }).then((result) => ({ status: "ok", result })));
+      reply(apiFetch("/api/ai/draft-question", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: req.question, options: req.options || [] }) }).then((result) => ({ status: "ok", result })));
       return true;
     case "SAVE_QA_LEARNED":
       reply(
@@ -799,9 +841,13 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
       (async () => {
         try {
           const authed = await isKarivioAuthenticated();
-          if (!authed) {
+          if (authed === false) {
             await forceLogout("Sesi Karivio berakhir. Silakan masuk kembali terlebih dahulu.");
             sendResponse({ status: "error", error: "unauthenticated" });
+            return;
+          }
+          if (authed === null) {
+            sendResponse({ status: "error", error: "Server Karivio tidak dapat dihubungi. Coba lagi sebentar lagi." });
             return;
           }
           const url = await buildSearchUrl(req.platform);
@@ -830,13 +876,17 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
       return true;
 
     case "AUTOPILOT_WHOAMI":
-      getState().then((s) => sendResponse({ worker: !!(s.active && sender.tab && sender.tab.id === s.workerTabId), job: s.current }));
+      getState()
+        .then((s) => sendResponse({ worker: !!(s.active && sender.tab && sender.tab.id === s.workerTabId), job: s.current }))
+        .catch(() => sendResponse({ worker: false, job: null }));
       return true;
     case "AUTOPILOT_RESULT":
-      getState().then((s) => {
-        if (sender.tab && sender.tab.id === s.workerTabId) finishJob(req.result || { status: "failed" });
-        sendResponse({ status: "ok" });
-      });
+      getState()
+        .then((s) => {
+          if (sender.tab && sender.tab.id === s.workerTabId) finishJob(req.result || { status: "failed" });
+          sendResponse({ status: "ok" });
+        })
+        .catch((e) => sendResponse({ status: "error", error: String(e) }));
       return true;
     case "KARIVIO_LINK_STATUS":
       if (!karivioOriginOf(sender)) { sendResponse({ status: "error", email: null }); return true; }
@@ -857,8 +907,13 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
         .then(() => sendResponse({ status: "ok" }));
       return true;
     case "HITL_CONTINUE":
-      finishJob({ status: "skipped", reason: "Diselesaikan / dilewati manual" })
-        .then(() => sendResponse({ status: "ok" }));
+      // "applied" when the user confirms they sent it, so it counts toward the session, the Shield caps
+      // and the tracker. Everything else (and old clients without a status) is a skip.
+      finishJob(req.status === "applied"
+        ? { status: "applied" }
+        : { status: "skipped", reason: "Dilewati manual" })
+        .then(() => sendResponse({ status: "ok" }))
+        .catch((e) => sendResponse({ status: "error", error: String(e) }));
       return true;
     case "KARIVIO_CHECK_MATCH":
       apiFetch("/api/jobs/match-score", {

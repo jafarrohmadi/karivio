@@ -6,11 +6,14 @@ admin-only seed endpoint. Rules live in domain/tracker.py, flows in application/
 """
 import csv
 import os
+import re
+import tempfile
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Query
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 
 from application.usecases.tracker.ai import DraftAnswer, SyncHrMessage, SyncHrMessageCommand
 from application.usecases.tracker.applications import (
@@ -52,6 +55,7 @@ from core.container import (
     update_question_usecase,
 )
 from core.deps import OUTPUT_DIR, get_active_vault_key, get_config_data, get_current_user
+from core.recap_exporter import spreadsheet_safe
 from core.middleware import check_rate_limit as check_endpoint_rate_limit
 from domain.exceptions import DomainError
 from handlers.dependencies import require_admin
@@ -133,7 +137,7 @@ def api_answer_question(
 
 @router.get("/api/applications")
 def api_get_applications(
-    request: Request, limit: int = 200, platform: Optional[str] = None, status: Optional[str] = None,
+    request: Request, limit: int = Query(200, ge=1, le=1000), platform: Optional[str] = None, status: Optional[str] = None,
     search: Optional[str] = None, usecase: ListApplications = Depends(list_applications_usecase),
 ):
     user = require_user(get_current_user(request))
@@ -301,7 +305,7 @@ def api_sync_hr_message(payload: SyncHrMessageRequest, request: Request, usecase
 
 # ---- admin seed and exports -----------------------------------------------------------------
 
-@router.get("/api/seed")
+# POST only: a GET would let a link or <img> trigger the destructive reset with an admin's Lax cookie.
 @router.post("/api/seed")
 def api_seed_database(request: Request, reset: bool = True):
     # OWASP A01: the destructive seed is admin-only
@@ -314,23 +318,48 @@ def api_seed_database(request: Request, reset: bool = True):
 def api_export_applications_excel(request: Request, usecase: ListAllApplications = Depends(list_all_applications_usecase)):
     from core.recap_exporter import generate_excel_recap
     user = require_user(get_current_user(request))
-    excel_path = generate_excel_recap(usecase.execute(user["id"]), candidate_name=user.get("full_name", "Kandidat"))
+    excel_path = _private_export_path(".xlsx")
+    generate_excel_recap(usecase.execute(user["id"]), candidate_name=user.get("full_name", "Kandidat"), output_path=excel_path)
     return FileResponse(
         excel_path,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        filename=os.path.basename(excel_path),
+        filename=_export_download_name(user, "xlsx"),
+        background=BackgroundTask(_remove_quietly, excel_path),
     )
 
 
 @router.get("/api/applications/export/csv")
 def api_export_applications_csv(request: Request, usecase: ListAllApplications = Depends(list_all_applications_usecase)):
     user = require_user(get_current_user(request))
-    candidate_name = (user.get("full_name", "Kandidat")).replace(" ", "_")
-    csv_path = os.path.join(OUTPUT_DIR, f"Rekap_Lamaran_{candidate_name}_{datetime.now().strftime('%Y%m%d')}.csv")
+    csv_path = _private_export_path(".csv")
     fields = ["job_id", "platform", "title", "company", "location", "salary_range", "status", "applied_at", "url"]
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         for job in usecase.execute(user["id"]):
-            writer.writerow(job)
-    return FileResponse(csv_path, media_type="text/csv", filename=os.path.basename(csv_path))
+            writer.writerow({k: spreadsheet_safe(v) for k, v in job.items()})
+    return FileResponse(
+        csv_path, media_type="text/csv", filename=_export_download_name(user, "csv"),
+        background=BackgroundTask(_remove_quietly, csv_path),
+    )
+
+
+def _private_export_path(suffix: str) -> str:
+    """A random, per-request file: a name built from the user's full name let two users with the same
+    name overwrite (and download) each other's export, and the files were never deleted."""
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    fd, path = tempfile.mkstemp(prefix="export_", suffix=suffix, dir=OUTPUT_DIR)
+    os.close(fd)
+    return path
+
+
+def _export_download_name(user: dict, ext: str) -> str:
+    name = re.sub(r"[^A-Za-z0-9_-]+", "_", str(user.get("full_name") or "Kandidat")).strip("_") or "Kandidat"
+    return f"Rekap_Lamaran_{name[:40]}_{datetime.now().strftime('%Y%m%d')}.{ext}"
+
+
+def _remove_quietly(path: str) -> None:
+    try:
+        os.remove(path)
+    except OSError:
+        pass

@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, List, Optional
 from application.interfaces.admin import AdminPayments, AdminUsers
 from application.interfaces.common import ActivityLog
 from domain.admin import build_overview, subscription_expiry, validate_assignable_tier
-from domain.exceptions import NotFoundError
+from domain.exceptions import NotFoundError, ValidationFailedError
 
 DEFAULT_CONFIRM_NOTE = "Dikonfirmasi manual oleh Admin via WhatsApp"
 DEFAULT_REJECT_NOTE = "Ditolak oleh Admin"
@@ -69,7 +69,13 @@ class SetUserTier:
         self._users, self._activity, self._normalize_tier, self._now = users, activity, normalize_tier, now
 
     def execute(self, user_id: str, requested_tier: Optional[str]) -> TierChange:
-        tier = validate_assignable_tier(self._normalize_tier(requested_tier))
+        raw = (requested_tier or "").strip().upper()
+        if not raw:
+            # normalize_tier() maps empty and unknown values to UNPAID, which would silently wipe a plan.
+            raise ValidationFailedError("Tier wajib diisi.")
+        tier = validate_assignable_tier(self._normalize_tier(raw))
+        if tier == "UNPAID" and raw not in ("UNPAID", "FREE"):
+            raise ValidationFailedError("Tier tidak valid.")
         expires_at = subscription_expiry(tier, self._now())
         if not self._users.set_tier(user_id, tier, expires_at):
             raise NotFoundError("Pengguna tidak ditemukan.")

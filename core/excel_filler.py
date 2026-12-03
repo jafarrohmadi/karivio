@@ -59,8 +59,16 @@ def load_biff8_xls_as_openpyxl(input_path: str) -> openpyxl.Workbook:
 
     difat = [s for s in struct.unpack('<109I', data[76:512]) if s < 0xFFFFFFFE]
     next_difat = struct.unpack('<I', data[68:72])[0]
+    seen_difat: set = set()
     while next_difat < 0xFFFFFFFE:
+        # A crafted file can point the DIFAT chain back at itself; stop on a repeat or a chain longer
+        # than the file could hold.
+        if next_difat in seen_difat or len(seen_difat) > len(data) // sec_size:
+            raise ValueError("Struktur DIFAT berkas .xls rusak.")
+        seen_difat.add(next_difat)
         off = (next_difat + 1) * sec_size
+        if off + sec_size > len(data):
+            raise ValueError("Struktur DIFAT berkas .xls rusak.")
         vals = struct.unpack(f'<{sec_size // 4}I', data[off:off + sec_size])
         difat.extend([s for s in vals[:-1] if s < 0xFFFFFFFE])
         next_difat = vals[-1]
@@ -147,8 +155,12 @@ def load_biff8_xls_as_openpyxl(input_path: str) -> openpyxl.Workbook:
                     rem = nchars
                     while rem > 0:
                         avail = len(chunks[st[0]]) - st[1]
-                        if avail <= 0:
+                        # Need at least one whole character; a lone trailing byte of a UTF-16 string
+                        # used to give take_c == 0 and loop forever.
+                        if avail <= 0 or (is_u16 and avail < 2):
                             st[0] += 1
+                            if st[0] >= len(chunks):
+                                raise ValueError("SST terpotong.")
                             is_u16 = bool(chunks[st[0]][0] & 0x01)
                             st[1] = 1
                             avail = len(chunks[st[0]]) - 1
@@ -239,7 +251,10 @@ def load_biff8_xls_as_openpyxl(input_path: str) -> openpyxl.Workbook:
             for k in range(cnt):
                 if 2 + (k + 1) * 8 <= len(pl):
                     r1, r2, c1, c2 = struct.unpack('<HHHH', pl[2 + k * 8:10 + k * 8])
-                    merges.append((r1 + 1, c1 + 1, r2 + 1, c2 + 1))
+                    # openpyxl creates an object per merged cell: a huge range is a memory bomb, and no
+                    # biodata form has one.
+                    if r2 >= r1 and c2 >= c1 and (r2 - r1 + 1) * (c2 - c1 + 1) <= _MAX_MERGE_CELLS and r2 < _MAX_FORM_ROWS:
+                        merges.append((r1 + 1, c1 + 1, r2 + 1, c2 + 1))
 
     for r1, c1, r2, c2 in merges:
         try:
@@ -579,8 +594,16 @@ def patch_biff8_xls_in_place(input_path: str, output_path: str, updates: Dict[Tu
     sec_size = 1 << sec_shift
     difat = [s for s in struct.unpack('<109I', orig_bytes[76:512]) if s < 0xFFFFFFFE]
     next_difat = struct.unpack('<I', orig_bytes[68:72])[0]
+    seen_difat: set = set()
     while next_difat < 0xFFFFFFFE:
+        # A crafted file can point the DIFAT chain back at itself; stop on a repeat or a chain longer
+        # than the file could hold.
+        if next_difat in seen_difat or len(seen_difat) > len(orig_bytes) // sec_size:
+            raise ValueError("Struktur DIFAT berkas .xls rusak.")
+        seen_difat.add(next_difat)
         off = (next_difat + 1) * sec_size
+        if off + sec_size > len(orig_bytes):
+            raise ValueError("Struktur DIFAT berkas .xls rusak.")
         vals = struct.unpack(f'<{sec_size // 4}I', orig_bytes[off:off + sec_size])
         difat.extend([s for s in vals[:-1] if s < 0xFFFFFFFE])
         next_difat = vals[-1]
@@ -622,6 +645,39 @@ def patch_biff8_xls_in_place(input_path: str, output_path: str, updates: Dict[Tu
     open(output_path, 'wb').write(new_ole2)
 
 
+_MAX_MERGE_CELLS = 2000
+_MAX_FORM_ROWS = 5000
+_MAX_XLSX_UNCOMPRESSED = 60 * 1024 * 1024
+_MERGE_REF_RE = re.compile(rb'<mergeCell\s+ref="([A-Z]{1,3})(\d{1,7}):([A-Z]{1,3})(\d{1,7})"')
+
+
+def _col_index(letters: bytes) -> int:
+    n = 0
+    for ch in letters.decode():
+        n = n * 26 + (ord(ch) - 64)
+    return n
+
+
+def _guard_xlsx_archive(input_path: str) -> None:
+    """Reject .xlsx files that would exhaust memory when openpyxl loads them: a large uncompressed size
+    (zip bomb) or a merged range covering millions of cells."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(input_path) as zf:
+            infos = zf.infolist()
+            if sum(i.file_size for i in infos) > _MAX_XLSX_UNCOMPRESSED:
+                raise ValueError("Berkas Excel terlalu besar setelah diekstrak.")
+            for info in infos:
+                if info.filename.startswith("xl/worksheets/") and info.filename.endswith(".xml"):
+                    for m in _MERGE_REF_RE.finditer(zf.read(info)):
+                        rows = int(m.group(4)) - int(m.group(2)) + 1
+                        cols = _col_index(m.group(3)) - _col_index(m.group(1)) + 1
+                        if rows * cols > _MAX_MERGE_CELLS * 50:
+                            raise ValueError("Berkas Excel berisi rentang sel gabungan yang tidak wajar.")
+    except zipfile.BadZipFile:
+        raise ValueError("Berkas Excel rusak atau bukan .xlsx yang valid.")
+
+
 def load_any_excel_workbook(input_path: str) -> openpyxl.Workbook:
     """
     Membuka berkas Excel dalam format apa pun (.xlsx, .xlsm, maupun .xls BIFF8 / TSV / HTML).
@@ -629,10 +685,12 @@ def load_any_excel_workbook(input_path: str) -> openpyxl.Workbook:
     head = open(input_path, 'rb').read(16)
     if head.startswith(b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'):
         return load_biff8_xls_as_openpyxl(input_path)
+    keep_vba = input_path.lower().endswith(".xlsm")
     if head.startswith(b'PK\x03\x04'):
-        return openpyxl.load_workbook(input_path)
+        _guard_xlsx_archive(input_path)
+        return openpyxl.load_workbook(input_path, keep_vba=keep_vba)
     try:
-        return openpyxl.load_workbook(input_path)
+        return openpyxl.load_workbook(input_path, keep_vba=keep_vba)
     except Exception:
         wb = openpyxl.Workbook()
         ws = wb.active
@@ -993,9 +1051,10 @@ class _Applicant:
             self.gender_code = ("F" if is_female else "M") if en else ("P" if is_female else "L")
 
         marital = pv("marital_status", "single").lower()
-        if any(k in marital for k in ["divorce", "cerai"]):
+        # Negative and widowed forms first: "unmarried" contains "married", "janda"/"duda" are not single.
+        if any(k in marital for k in ["divorce", "cerai", "janda", "duda", "widow"]):
             self.marital_key = "divorced"
-        elif any(k in marital for k in ["belum", "single", "lajang"]):
+        elif any(k in marital for k in ["belum", "single", "lajang", "unmarried", "not married", "tidak kawin"]):
             self.marital_key = "single"
         elif any(k in marital for k in ["married", "menikah", "kawin"]):
             self.marital_key = "married"
@@ -1413,7 +1472,7 @@ def _rule_education_fields(s: _Sheet, a: _Applicant, r: int, c: int, text: str, 
             s.put("Jurusan", r, c, maj)
         return True
     if any(k in text for k in ["ipk", "gpa", "nilai akhir"]) and r < 50 and s.mark("edu_gpa"):
-        gpa = str(a.edu0.get("gpa") or "").strip()
+        gpa = str(a.edu0.get("gpa") or a.edu0.get("grade") or "").strip()
         if gpa:
             s.put("IPK / Nilai Akhir", r, c, gpa)
         return True

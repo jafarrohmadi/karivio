@@ -193,10 +193,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
       chrome.runtime.sendMessage({ action: "STOP_AUTOPILOT" }, () => void chrome.runtime.lastError);
     }
-    await removeToken();
+    const oldToken = await getToken();
     try {
-      await apiFetch(`/logout`, { credentials: "include" });
+      // Revoke the bearer token on the server too; /logout only ends the cookie session.
+      await apiFetch(`/api/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+        headers: oldToken ? { Authorization: `Bearer ${oldToken}` } : {},
+      });
     } catch (e) {}
+    await removeToken();
     showToast("Berhasil keluar.");
     showAuth();
   });

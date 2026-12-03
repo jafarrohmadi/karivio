@@ -93,7 +93,7 @@ class FakeFiles:
             raise PermissionDeniedError("Akses direktori ditolak.")
         return f"/out/{name}"
 
-    def save_upload(self, path, stream):
+    def save_upload(self, path, stream, max_bytes=0):
         self.disk[path] = stream.read()
 
     def size(self, path):

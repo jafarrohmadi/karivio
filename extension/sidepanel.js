@@ -78,6 +78,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const hitlAnswerInput = document.getElementById("hitl-answer-input");
   const btnHitlAi = document.getElementById("btn-hitl-ai-draft");
   const btnHitlSubmit = document.getElementById("btn-hitl-submit");
+  const btnHitlSkip = document.getElementById("btn-hitl-skip");
 
   let isRunning = false;
   let sessionApplied = 0;
@@ -214,10 +215,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       chrome.runtime.sendMessage({ action: "STOP_AUTOPILOT" }, () => void chrome.runtime.lastError);
     }
     setRunningUI(false, "Autopilot dihentikan.");
-    await removeToken();
+    const oldToken = authToken || (await getToken());
     try {
-      await apiFetch(`/logout`, { credentials: "include" });
+      // Revoke the bearer token on the server too; /logout only ends the cookie session.
+      await apiFetch(`/api/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+        headers: oldToken ? { Authorization: `Bearer ${oldToken}` } : {},
+      });
     } catch (e) {}
+    await removeToken();
     showToast("Berhasil keluar dari widget.");
     showLogin();
   });
@@ -546,9 +553,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const q = hitlQText.innerText;
     btnHitlAi.innerText = "...";
     try {
-      const res = await apiFetch(`/api/questions/ai-draft`, {
+      const headers = { "Content-Type": "application/json" };
+      if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+      const res = await apiFetch(`/api/ai/draft-question`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
+        credentials: "include",
         body: JSON.stringify({ question: q })
       });
       const data = await res.json();
@@ -558,11 +568,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // HITL Submit / Continue Button
-  btnHitlSubmit.addEventListener("click", () => {
+  // "Sudah Terkirim" records the job as applied (counts toward quota, Shield caps and the tracker);
+  // "Lewati" skips it. A typed answer is saved to the Q&A Bank for next time.
+  function continueHitl(status) {
+    const answer = (hitlAnswerInput.value || "").trim();
+    if (answer) {
+      chrome.runtime.sendMessage({ action: "SAVE_QA_LEARNED", question: hitlQText.innerText, answer }, () => void chrome.runtime.lastError);
+    }
     hitlBox.style.display = "none";
-    chrome.runtime.sendMessage({ action: "HITL_CONTINUE" }, () => void chrome.runtime.lastError);
-    showToast("Melanjutkan antrean Autopilot...");
-  });
+    chrome.runtime.sendMessage({ action: "HITL_CONTINUE", status }, () => void chrome.runtime.lastError);
+    showToast(status === "applied" ? "Dicatat terkirim. Melanjutkan antrean Autopilot..." : "Dilewati. Melanjutkan antrean Autopilot...");
+  }
+  btnHitlSubmit.addEventListener("click", () => continueHitl("applied"));
+  if (btnHitlSkip) btnHitlSkip.addEventListener("click", () => continueHitl("skipped"));
 
   // Initial Backend & Auth Check
   loadSafetyStats();

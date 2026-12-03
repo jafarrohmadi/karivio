@@ -204,7 +204,8 @@ def api_auth_forgot_password(
         message="Terlalu banyak permintaan reset sandi. Silakan coba lagi 15 menit lagi.",
     )
     try:
-        usecase.execute(payload.email, str(request.base_url))
+        # Never build the emailed link from the client's Host header (reset-link poisoning).
+        usecase.execute(payload.email, settings.public_base_url or str(request.base_url))
     except DomainError as exc:
         raise http_error(exc)
     # The reset link only ever travels by email. Returning it here would let anyone who knows an

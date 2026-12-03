@@ -32,14 +32,15 @@ class SaveProfile:
     def execute(self, user: Mapping[str, Any], payload: Dict[str, Any], header_vault_key: Optional[str]) -> bool:
         """Returns True when a vault PIN was in effect."""
         uid = user["id"]
-        vkey = payload.get("vault_key") or header_vault_key
-        if vkey:
-            self._keyring.set(uid, vkey.strip())
+        vkey = (payload.get("vault_key") or header_vault_key or "").strip() or None
         data = payload.get("profile", payload)
         settings = payload.get("search_settings")
         if isinstance(settings, dict) and "blacklist_keywords" in settings:
             data["blacklist_keywords"] = settings["blacklist_keywords"]
+        # save() rejects a PIN that does not open the existing vault, so only remember it afterwards.
         self._store.save(data, user=user, vault_key=vkey)
+        if vkey:
+            self._keyring.set(uid, vkey)
         if uid in DEMO_ACCOUNTS and ("search_settings" in payload or "answers_mapping" in payload):
             cfg = self._config.load()
             for key in ("search_settings", "answers_mapping"):
@@ -113,6 +114,6 @@ class GetAiSettings:
         has_key = bool(key and len(key.strip()) > 8)
         return {
             "has_gemini_key": has_key,
-            "model": self._env("GEMINI_MODEL", "gemini-flash-latest") if has_key else "local-qa-engine",
+            "model": self._env("GEMINI_MODEL", "gemini-flash-lite-latest") if has_key else "local-qa-engine",
             "provider": "Google Gemini 2.5 Flash" if has_key else "Karivio Knowledge Engine",
         }

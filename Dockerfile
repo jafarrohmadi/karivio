@@ -26,6 +26,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt requirements.lock ./
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.lock
+# The ATS CV PDF and the CV-import PDF are rendered with Playwright Chromium; without the browser every
+# export returns 503.
+RUN python -m playwright install --with-deps chromium
 
 # Copy application source code
 COPY . .

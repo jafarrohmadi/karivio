@@ -9,7 +9,7 @@ import os
 from typing import Dict, Optional
 
 from core.auth import VAULT_PREFIX, decrypt_vault_payload, encrypt_vault_payload, mask_sensitive_value
-from domain.exceptions import VaultLockedError
+from domain.exceptions import VaultLockedError, WrongVaultPinError
 from domain.vault import SENSITIVE_PI_KEYS
 
 
@@ -147,12 +147,22 @@ class VaultedProfileStore:
         elif "blacklist_keywords" not in p_info and "blacklist_keywords" in existing_extra:
             p_info["blacklist_keywords"] = existing_extra["blacklist_keywords"]
 
+        old_blob = str(existing_extra.get("_vault_blob", ""))
+        old_dec = decrypt_vault_payload(old_blob, active_key) if (active_key and old_blob.startswith(VAULT_PREFIX)) else None
+        if active_key and was_vault_encrypted and old_blob.startswith(VAULT_PREFIX) and old_dec is None:
+            # A wrong PIN must never re-key the vault: that would drop every stored secret for good.
+            raise WrongVaultPinError("Kode Keamanan / PIN salah! Data tidak disimpan.")
+        if not active_key or (was_vault_encrypted and old_dec is None):
+            # The caller only saw the locked view, where education/experiences are hidden as []. Keep
+            # the stored lists instead of overwriting them with that empty placeholder.
+            for list_key in ("education", "experiences"):
+                if not to_save.get(list_key) and existing_cand and existing_cand.get(list_key):
+                    to_save[list_key] = existing_cand[list_key]
+
         if active_key:
             secret_pi = {}
             # Muat secret lama terlebih dahulu agar field yang sedang ter-mask tidak hilang
-            old_blob = str(existing_extra.get("_vault_blob", ""))
             if old_blob.startswith(VAULT_PREFIX):
-                old_dec = decrypt_vault_payload(old_blob, active_key)
                 if old_dec:
                     try:
                         secret_pi.update(json.loads(old_dec).get("personal_info", {}))
@@ -180,8 +190,12 @@ class VaultedProfileStore:
             p_info["_vault_enabled"] = True
             for sk in SENSITIVE_PI_KEYS:
                 val = str(p_info.get(sk, "")).strip()
-                if not val or val.startswith("🔒") or "•" in val:
-                    p_info[sk] = existing_extra.get(sk, mask_sensitive_value("", "ktp" if sk in ("ktp_number", "nik") else ("phone" if sk in ("phone", "whatsapp") else "generic")))
+                if val and not val.startswith("🔒") and "•" not in val and val != str(existing_extra.get(sk, "")).strip():
+                    # A new raw value while locked cannot be encrypted, and must not land in plaintext.
+                    raise VaultLockedError(
+                        "🔒 Brankas Data Pribadi sedang terkunci. Masukkan PIN Pengaman Anda untuk mengubah data pribadi.",
+                    )
+                p_info[sk] = existing_extra.get(sk, mask_sensitive_value("", "ktp" if sk in ("ktp_number", "nik") else ("phone" if sk in ("phone", "whatsapp") else "generic")))
             if existing_cand and str(existing_cand.get("phone", "")).startswith(VAULT_PREFIX):
                 p_info["phone"] = existing_cand["phone"]
             if existing_cand and str(existing_cand.get("email", "")).startswith(VAULT_PREFIX):

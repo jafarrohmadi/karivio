@@ -256,8 +256,18 @@ def test_landing_referral_section_has_no_inline_styles():
 
 def test_landing_marquee_label_does_not_read_as_a_partnership_claim():
     pages = _landing_pages()
-    assert "Lowongan dari perusahaan seperti" in pages["id"] and "Pengguna kami melamar" not in pages["id"]
-    assert "Jobs from companies like" in pages["en"] and "Our users apply to companies" not in pages["en"]
+    assert "Lowongan dari berbagai industri" in pages["id"] and "Pengguna kami melamar" not in pages["id"]
+    assert "Jobs across industries" in pages["en"] and "Our users apply to companies" not in pages["en"]
+
+
+def test_landing_and_dashboard_show_no_real_employer_brands():
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[2] / "templates" / "pages"
+    for name in ("landing_id.html", "landing_en.html", "dashboard.html"):
+        html = (root / name).read_text(encoding="utf-8")
+        for brand in ("Astra", "Unilever", "Tokopedia", "Gojek", "Shopee", "Traveloka", "Telkom", "Grab Indonesia",
+                      "Indofood", "Halodoc", "Kalbe", "Blibli", "Ruangguru", "Xendit", "Kopi Kenangan", "Bank Mandiri (Persero)"):
+            assert brand not in html, f"{name}: {brand}"
 
 
 # --- Landing: no decorative backdrops, final CTA goes to sign-up ------------

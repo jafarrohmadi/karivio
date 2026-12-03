@@ -61,7 +61,9 @@ def _build_local_questions(
 
     full_name = p.get("full_name") or "Saya"
     headline = p.get("headline") or role or "Profesional"
-    expected_salary = str(profile.get("expected_salary") or p.get("expected_salary") or "sesuai standar pasar & tanggung jawab posisi").strip()
+    from domain.bot import parse_salary_int
+    _sal = parse_salary_int(profile.get("expected_salary") or p.get("expected_salary"))
+    salary_phrase = (f"di kisaran Rp {_sal:,}".replace(",", ".") + " per bulan") if _sal >= 500_000 else "sesuai standar pasar dan tanggung jawab posisi"
     target_role = (role or headline or "posisi ini").strip()
     target_comp = (company or "perusahaan Anda").strip()
 
@@ -299,7 +301,7 @@ def _build_local_questions(
                 "result": "Diskusi kompensasi tetap positif dan selaras dengan struktur perusahaan."
             },
             "sample_answer": (
-                f"Berdasarkan pengalaman saya sebelumnya serta tanggung jawab untuk posisi {target_role}, ekspektasi gaji saya berada di kisaran Rp {expected_salary} per bulan. "
+                f"Berdasarkan pengalaman saya sebelumnya serta tanggung jawab untuk posisi {target_role}, ekspektasi gaji saya {salary_phrase}. "
                 f"Namun saya sangat terbuka untuk berdiskusi lebih lanjut menyesuaikan struktur kompensasi dan benefit keseluruhan di {target_comp}. "
                 f"Untuk waktu bergabung, saya siap menyesuaikan prosedur notice period atau mulai sesuai jadwal yang dibutuhkan tim."
             ),
@@ -449,7 +451,7 @@ def evaluate_interview_answer(
     has_task = any(k in ans_low for k in ["tugas", "tanggung jawab", "target", "harus", "diminta", "peran", "responsible", "goal"])
     has_action = any(k in ans_low for k in ["saya melakukan", "saya menyusun", "saya membuat", "saya koordinasi", "langkah", "menggunakan", "menerapkan", "saya analisis", "saya cek", "saya selesaikan"])
     has_result = any(k in ans_low for k in ["hasil", "akhirnya", "berhasil", "meningkat", "berkurang", "tepat waktu", "persen", "%", "efisien", "sukses", "dampak", "result"])
-    has_metrics = bool(re.search(r"\b\d+\s*(%|persen|hari|jam|minggu|bulan|juta|miliar|orang|tim|proyek|klien)\b", ans_low))
+    has_metrics = bool(re.search(r"\b\d+\s*(?:%|(?:persen|hari|jam|minggu|bulan|juta|miliar|orang|tim|proyek|klien)\b)", ans_low))
 
     # Try Gemini evaluation first when API key is available
     if api_key and word_count >= 5:

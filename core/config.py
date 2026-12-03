@@ -45,7 +45,7 @@ class Settings:
     admin_api_key: str = os.environ.get("ADMIN_API_KEY", "").strip()
     admin_console_path: str = "/" + (os.environ.get("ADMIN_CONSOLE_PATH", "ops-kv-9x4m").strip().lstrip("/") or "ops-kv-9x4m")
     gemini_api_key: str = os.environ.get("GEMINI_API_KEY", "").strip()
-    gemini_model: str = os.environ.get("GEMINI_MODEL", "gemini-flash-latest").strip()
+    gemini_model: str = os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest").strip()
     enable_demo_login: bool = _as_bool(os.environ.get("ENABLE_DEMO_LOGIN"), default=False)
     max_excel_upload_bytes: int = int(os.environ.get("MAX_EXCEL_UPLOAD_MB", "5")) * 1024 * 1024
     log_level: str = os.environ.get("LOG_LEVEL", "INFO").strip().upper()

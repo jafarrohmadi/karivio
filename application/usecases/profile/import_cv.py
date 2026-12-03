@@ -60,12 +60,13 @@ class ImportCv:
             raise ValidationFailedError(f"Gagal membaca teks dari berkas CV: {exc}")
         validate_cv_text(raw_text)
 
-        parsed = self._documents.parse(raw_text, cmd.gemini_api_key if cmd.can_use_ai else "", uid, cmd.tier)
-        # Personal data may only be stored encrypted, so the vault PIN is required before saving.
+        # Personal data may only be stored encrypted, so the vault PIN is required before saving. Check it
+        # before parsing so the CV text is not sent to Gemini (and quota spent) for nothing.
         if not cmd.vault_key:
             raise VaultLockedError(
                 "🔒 Brankas Data Pribadi sedang terkunci. Buat / masukkan PIN Pengaman Anda terlebih dahulu agar data CV langsung terenkripsi Zero-Knowledge."
             )
+        parsed = self._documents.parse(raw_text, cmd.gemini_api_key if cmd.can_use_ai else "", uid, cmd.tier)
         merged, filled = merge_imported_cv(self._store.get(user=cmd.user, vault_key=cmd.vault_key) or {}, parsed)
         self._store.save(merged, user=cmd.user, vault_key=cmd.vault_key)
 

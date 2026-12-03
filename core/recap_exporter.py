@@ -10,6 +10,14 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
+def spreadsheet_safe(value):
+    """Neutralise spreadsheet formulas (CSV/formula injection): job titles and HR text come from
+    outside, and a cell starting with = + - @ would run as a formula when the file is opened."""
+    if isinstance(value, str) and value != "-" and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 def generate_excel_recap(applications: list, candidate_name: str = "Alex Morgan", output_path: str = None) -> str:
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -98,7 +106,7 @@ def generate_excel_recap(applications: list, candidate_name: str = "Alex Morgan"
         ]
 
         for col_idx, val in enumerate(row_values, start=1):
-            cell = ws.cell(row=current_row, column=col_idx, value=val)
+            cell = ws.cell(row=current_row, column=col_idx, value=spreadsheet_safe(val))
             cell.font = bold_data_font if col_idx in [1, 2] else data_font
             cell.fill = fill
             cell.border = thin_border

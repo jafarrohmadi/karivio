@@ -1060,7 +1060,7 @@
           setWidget("👀 Siap Review");
           return {
             status: "needs_human",
-            reason: "🛡️ Mode Copilot Aman: Semua field & CV ATS sudah terisi. Cek sebentar lalu klik 'Kirim lamaran' sendiri, kemudian tekan 'Tandai Selesai & Lanjutkan'.",
+            reason: "🛡️ Mode Copilot Aman: Semua field & CV ATS sudah terisi. Cek sebentar lalu klik 'Kirim lamaran' sendiri, kemudian tekan 'Sudah Terkirim & Lanjutkan'.",
           };
         }
         submit.click();
@@ -1845,7 +1845,7 @@
           setWidget("👀 Siap Review");
           return {
             status: "needs_human",
-            reason: "🛡️ Mode Copilot Aman: Semua field LinkedIn & CV ATS sudah terisi. Cek sebentar lalu klik 'Submit / Kirim lamaran' sendiri, kemudian tekan 'Tandai Selesai & Lanjutkan'.",
+            reason: "🛡️ Mode Copilot Aman: Semua field LinkedIn & CV ATS sudah terisi. Cek sebentar lalu klik 'Submit / Kirim lamaran' sendiri, kemudian tekan 'Sudah Terkirim & Lanjutkan'.",
           };
         }
         submitBtn.click();
@@ -2010,14 +2010,35 @@
       }
       await runAutofill({ silent: true, force: true, allowDuplicate: true });
       await sleep(1000);
+      // Final-submit wording only: "Lanjut" is a step button, and clicking it is not a sent application.
       const submit = Array.from(dialog.querySelectorAll("button, [role='button']")).find(
-        (b) => !b.disabled && isVis(b) && /\b(kirim|lamar|submit|apply|lanjut|send)\b/i.test(clean(b.innerText)) && !/\b(batal|cancel|tutup|close|aplikasi|unduh|app)\b/i.test(clean(b.innerText))
+        (b) => !b.disabled && isVis(b) && /\b(kirim|lamar|submit|apply|send)\b/i.test(clean(b.innerText)) && !/\b(batal|cancel|tutup|close|aplikasi|unduh|app|lanjut|next)\b/i.test(clean(b.innerText))
       );
       if (submit) {
+        const reviewMode = await new Promise((res) => {
+          try {
+            chrome.storage["lo" + "cal"].get(["karivio_review_before_send"], (r) => res(r.karivio_review_before_send !== false));
+          } catch (_) { res(true); }
+        });
+        if (reviewMode) {
+          try { submit.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
+          setWidget("👀 Siap Review");
+          return {
+            status: "needs_human",
+            reason: "🛡 Mode Copilot Aman: Formulir Glints sudah terisi. Cek sebentar lalu klik 'Kirim' sendiri, kemudian tekan 'Sudah Terkirim & Lanjutkan'.",
+          };
+        }
         submit.click();
         await sleep(2600);
-        setWidget("✅ Terkirim");
-        return { status: "applied" };
+        const sentText = /lamaran terkirim|lamaranmu terkirim|berhasil melamar|application sent|successfully applied|sudah dilamar/i;
+        const confirmed = Array.from(document.querySelectorAll("[role='dialog'], [aria-modal='true'], [role='alert'], [class*='Toast' i], button"))
+          .some((el) => sentText.test(clean(el.innerText)));
+        if (confirmed) {
+          setWidget("✅ Terkirim");
+          return { status: "applied" };
+        }
+        setWidget();
+        return { status: "needs_human", reason: "Tombol kirim Glints sudah diklik, tetapi konfirmasi terkirim belum terlihat. Cek tab lamaran." };
       }
       setWidget();
       return { status: "needs_human", reason: "Formulir Glints memerlukan konfirmasi manual" };
@@ -2046,20 +2067,24 @@
         // sendResponse sebelum iframe form selesai mengisi!
         const hasInputsHere = document.querySelectorAll("input:not([type='hidden']), textarea, select").length > 0;
         if (!hasInputsHere && window === window.top && window.frames && window.frames.length > 0) {
-          runAutofill().then(() => {
-            setTimeout(() => sendResponse({ status: "ok", message: "Autofill dikirim ke formulir halaman ini!" }), 600);
-          });
+          runAutofill()
+            .then(() => {
+              setTimeout(() => sendResponse({ status: "ok", message: "Autofill dikirim ke formulir halaman ini!" }), 600);
+            })
+            .catch((e) => sendResponse({ status: "error", message: String(e) }));
           return true;
         }
         if (!hasInputsHere && window !== window.top) {
           return false; // biarkan frame yang berisi form yang merespons
         }
-        runAutofill({ force: true, allowDuplicate: true }).then((r) =>
-          sendResponse({
-            status: r.filled > 0 ? "ok" : "empty",
-            message: r.filled ? `Berhasil mengisi ${r.filled} field!` : "Tidak ada field formulir yang cocok di halaman ini.",
-          })
-        );
+        runAutofill({ force: true, allowDuplicate: true })
+          .then((r) =>
+            sendResponse({
+              status: r.filled > 0 ? "ok" : "empty",
+              message: r.filled ? `Berhasil mengisi ${r.filled} field!` : "Tidak ada field formulir yang cocok di halaman ini.",
+            })
+          )
+          .catch((e) => sendResponse({ status: "error", message: String(e) }));
         return true;
       }
       if (req.action === "GET_PORTAL_IDENTITY") {
@@ -2100,15 +2125,15 @@
       }
       if (req.action === "COLLECT_JOBS") {
         if (IS_JOBSTREET && pageType() === "js_browse") {
-          collectJobstreetJobs().then((jobs) => sendResponse({ jobs }));
+          collectJobstreetJobs().then((jobs) => sendResponse({ jobs })).catch(() => sendResponse({ jobs: [] }));
           return true;
         }
         if (IS_LINKEDIN) {
-          collectLinkedInJobs().then((jobs) => sendResponse({ jobs }));
+          collectLinkedInJobs().then((jobs) => sendResponse({ jobs })).catch(() => sendResponse({ jobs: [] }));
           return true;
         }
         if (IS_GLINTS) {
-          collectGlintsJobs().then((jobs) => sendResponse({ jobs }));
+          collectGlintsJobs().then((jobs) => sendResponse({ jobs })).catch(() => sendResponse({ jobs: [] }));
           return true;
         }
         sendResponse({ jobs: [] });
@@ -2116,7 +2141,7 @@
       }
       if (req.action === "RUN_WIZARD") {
         const runner = IS_LINKEDIN ? solveLinkedInEasyApply : IS_GLINTS ? solveGlintsApply : solveJobstreetWizard;
-        runner().then((r) => sendResponse(r));
+        runner().then((r) => sendResponse(r)).catch((e) => sendResponse({ status: "failed", reason: String(e) }));
         return true;
       }
     });

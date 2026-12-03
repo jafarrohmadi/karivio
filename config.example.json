@@ -4,7 +4,7 @@
   "ai_settings": {
     "provider": "gemini",
     "gemini_api_key": "",
-    "model": "gemini-flash-latest"
+    "model": "gemini-flash-lite-latest"
   },
   "safety_defaults": {
     "min_delay_seconds": 15,

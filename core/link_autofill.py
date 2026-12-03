@@ -98,7 +98,7 @@ ATS_PORTAL_CATALOG = [
 SAMPLE_PORTAL_LINKS = {
     "jobstreet": {
         "url": "https://id.jobstreet.com/id/job/95937060?role=Finance+Accounting+Tax+Specialist",
-        "company": "PT Feniks Profesional Indonesia",
+        "company": "PT Fajar Mitra Profesional",
         "title": "Finance, Accounting, & Tax Specialist",
         "location": "Jakarta Selatan",
         "salary_range": "Rp 8.000.000 - Rp 11.000.000",
@@ -106,8 +106,8 @@ SAMPLE_PORTAL_LINKS = {
         "platform": "JobStreet",
     },
     "greenhouse": {
-        "url": "https://boards.greenhouse.io/gotogroup/jobs/5982410003?role=Finance+%26+Accounting+Specialist",
-        "company": "GoTo Financial (Gojek Tokopedia)",
+        "url": "https://boards.greenhouse.io/lenteraniaga/jobs/5982410003?role=Finance+%26+Accounting+Specialist",
+        "company": "PT Lentera Niaga Digital",
         "title": "Finance & Accounting Specialist",
         "location": "Jakarta Selatan",
         "salary_range": "Rp 10.500.000 - Rp 14.000.000",
@@ -115,8 +115,8 @@ SAMPLE_PORTAL_LINKS = {
         "platform": "Greenhouse",
     },
     "lever": {
-        "url": "https://jobs.lever.co/traveloka/finance-accounting-senior-analyst-jakarta",
-        "company": "Traveloka Indonesia",
+        "url": "https://jobs.lever.co/jelajahwisata/finance-accounting-senior-analyst-jakarta",
+        "company": "PT Jelajah Wisata Nusantara",
         "title": "Finance & Accounting Senior Analyst",
         "location": "Jakarta Pusat",
         "salary_range": "Rp 11.000.000 - Rp 15.000.000",
@@ -124,8 +124,8 @@ SAMPLE_PORTAL_LINKS = {
         "platform": "Lever",
     },
     "workday": {
-        "url": "https://unilever.wd3.myworkdayjobs.com/id-ID/Unilever_External_Careers/job/Jakarta/Corporate-Finance-Tax-Specialist_R-88412",
-        "company": "PT Unilever Indonesia Tbk",
+        "url": "https://sinarrumah.wd3.myworkdayjobs.com/id-ID/Sinar_Rumah_Careers/job/Jakarta/Corporate-Finance-Tax-Specialist_R-88412",
+        "company": "PT Sinar Rumah Tangga Tbk",
         "title": "Corporate Finance & Tax Specialist",
         "location": "BSD / Jakarta Selatan",
         "salary_range": "Rp 12.000.000 - Rp 16.000.000",
@@ -133,8 +133,8 @@ SAMPLE_PORTAL_LINKS = {
         "platform": "Workday",
     },
     "gform": {
-        "url": "https://docs.google.com/forms/d/e/1FAIpQLSd_Astra_Group_Finance_Recruitment_2026/viewform?company=PT+Astra+International+Tbk&role=Accounting+%26+Tax+Officer",
-        "company": "PT Astra International Tbk",
+        "url": "https://docs.google.com/forms/d/e/1FAIpQLSd_Andalan_Group_Finance_Recruitment_2026/viewform?company=PT+Andalan+Karya+Sentosa+Tbk&role=Accounting+%26+Tax+Officer",
+        "company": "PT Andalan Karya Sentosa Tbk",
         "title": "Accounting & Tax Officer",
         "location": "Jakarta Utara",
         "salary_range": "Rp 9.500.000 - Rp 12.500.000",
@@ -154,7 +154,9 @@ def detect_portal_and_metadata(url: str, custom_title: str = "", custom_company:
 
     # Cek apakah cocok dengan sample preset
     for key, preset in SAMPLE_PORTAL_LINKS.items():
-        if clean_url == preset["url"] or key in clean_url.lower() and preset["company"].split()[0].lower() in clean_url.lower():
+        # Exact demo URL only. The old "key in url and first word of company in url" test matched any
+        # URL containing "pt" (script, receptionist...) and wrote a fake company and salary to the CRM.
+        if clean_url == preset["url"]:
             return {
                 "url": clean_url,
                 "ats_name": preset["ats_name"],
@@ -222,7 +224,7 @@ def detect_portal_and_metadata(url: str, custom_title: str = "", custom_company:
         "company": final_company,
         "title": final_title,
         "location": final_location,
-        "salary_range": "Rp 9.000.000 - Rp 12.500.000",
+        "salary_range": "",  # unknown: the page is not fetched, so do not record an invented range
     }
 
 

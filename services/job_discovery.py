@@ -4,6 +4,7 @@ Live job discovery from JobStreet's public search API with area, salary,
 blacklist and duplicate filters. No FastAPI or database dependencies.
 """
 import json
+import re
 from typing import Dict, List
 
 from domain.jobs import matches_area_filter
@@ -59,7 +60,8 @@ def fetch_live_jobstreet_jobs(
                 if jid in applied_ids or (title.lower(), comp.lower()) in applied_pairs:
                     continue
                 combined_low = f"{title} {comp}".lower()
-                if any(b in combined_low for b in default_blocks if b):
+                # Whole words: "intern" must not drop "Internal Auditor" or "PT Astra International".
+                if any(re.search(r"(?<![a-z0-9])" + re.escape(b) + r"(?![a-z0-9])", combined_low) for b in default_blocks if b):
                     continue
                 if loc_lbl and not matches_area_filter(loc_lbl, raw_loc, strict_area=strict_area):
                     continue

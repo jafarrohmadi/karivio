@@ -52,7 +52,7 @@ class FillExcelForm:
         stamp = self._stamp()
         safe_name = sanitize_upload_name(filename)
         input_path = self._files.new_upload_path(stamp, safe_name)
-        self._files.save_upload(input_path, stream)
+        self._files.save_upload(input_path, stream, self._max_bytes)
         try:
             if self._files.size(input_path) > self._max_bytes:
                 raise PayloadTooLargeError("Ukuran berkas Excel melebihi batas maksimal 5 MB.")
@@ -111,6 +111,7 @@ class ListForms:
         self._forms, self._files = forms, files
 
     def execute(self, user_id: str, limit: int) -> List[Dict[str, Any]]:
+        limit = max(1, min(int(limit or 25), 100))
         rows = self._forms.list(user_id, limit * 2)
         return [f for f in rows if f.get("file_path") and self._files.exists(f["file_path"])][:limit]
 

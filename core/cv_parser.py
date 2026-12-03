@@ -38,7 +38,15 @@ def extract_text_from_cv_bytes(data: bytes, filename: str) -> str:
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             if "word/document.xml" not in zf.namelist():
                 raise ValueError("Struktur DOCX tidak valid (word/document.xml tidak ditemukan).")
-            xml_bytes = zf.read("word/document.xml")
+            info = zf.getinfo("word/document.xml")
+            # Zip-bomb guard: a few hundred KB can inflate to gigabytes, so cap the uncompressed size
+            # both by the header and by what is actually read.
+            if info.file_size > _MAX_DOCX_XML_BYTES:
+                raise ValueError("Berkas DOCX terlalu besar untuk diproses.")
+            with zf.open(info) as fh:
+                xml_bytes = fh.read(_MAX_DOCX_XML_BYTES + 1)
+            if len(xml_bytes) > _MAX_DOCX_XML_BYTES:
+                raise ValueError("Berkas DOCX terlalu besar untuk diproses.")
         root = ET.fromstring(xml_bytes)
         paragraphs = []
         for p in root.iter():
@@ -50,6 +58,22 @@ def extract_text_from_cv_bytes(data: bytes, filename: str) -> str:
         return "\n".join(paragraphs).strip()
 
     raise ValueError("Format berkas tidak didukung. Unggah CV berformat .pdf atau .docx.")
+
+
+_MAX_DOCX_XML_BYTES = 15 * 1024 * 1024
+
+
+def _clean_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """Model replies often hold null or a list where a string is expected; later steps join strings."""
+    out: Dict[str, Any] = {}
+    for k, v in entry.items():
+        if k == "is_current":
+            out[k] = bool(v)
+        elif isinstance(v, list):
+            out[k] = "\n".join(str(x) for x in v if x is not None)
+        else:
+            out[k] = "" if v is None else str(v)
+    return out
 
 
 def loads_lenient_json(text: str) -> Optional[Any]:
@@ -84,7 +108,7 @@ def _regex_parse_cv(raw_text: str) -> Dict[str, Any]:
     # Nama kandidat biasanya baris pertama yang bersih (2-4 kata huruf)
     full_name = ""
     for ln in lines[:6]:
-        clean_ln = re.sub(r"[^A-Za-z\s.,'-]", "", ln).strip()
+        clean_ln = re.sub(r"[^\w\s.,'-]|[\d_]", "", ln).strip()
         words = [w for w in clean_ln.split() if len(w) >= 2]
         if 2 <= len(words) <= 5 and not re.search(r"curriculum vitae|resume|daftar riwayat|profile|summary|contact|email", ln, re.I):
             full_name = clean_ln
@@ -181,7 +205,7 @@ def parse_cv_to_profile(
                 '  "skills": ["skill1", "skill2"],\n'
                 '  "target_keywords": ["Jabatan Target 1", "Jabatan Target 2", "Jabatan Target 3"]\n'
                 "}\n\n"
-                f"<cv_text>\n{raw_text[:3400]}\n</cv_text>"
+                f"<cv_text>\n{raw_text[:2900]}\n</cv_text>"  # header + text must fit the 4000-char prompt cap
             )
             ai_raw = call_gemini_api(
                 api_key,
@@ -206,9 +230,9 @@ def parse_cv_to_profile(
                             base["personal_info"]["first_name"] = sp[0]
                             base["personal_info"]["last_name"] = " ".join(sp[1:]) if len(sp) > 1 else ""
                         if isinstance(parsed.get("education"), list) and parsed["education"]:
-                            base["education"] = [e for e in parsed["education"][:4] if isinstance(e, dict) and (e.get("school") or e.get("field_of_study"))]
+                            base["education"] = [_clean_entry(e) for e in parsed["education"][:4] if isinstance(e, dict) and (e.get("school") or e.get("field_of_study"))]
                         if isinstance(parsed.get("experiences"), list) and parsed["experiences"]:
-                            base["experiences"] = [x for x in parsed["experiences"][:6] if isinstance(x, dict) and (x.get("title") or x.get("company"))]
+                            base["experiences"] = [_clean_entry(x) for x in parsed["experiences"][:6] if isinstance(x, dict) and (x.get("title") or x.get("company"))]
                         if isinstance(parsed.get("skills"), list) and parsed["skills"]:
                             merged_sk = []
                             seen_sk = set()
