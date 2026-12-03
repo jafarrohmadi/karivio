@@ -21,6 +21,7 @@ TIER_LIMITS: Dict[str, Dict[str, Any]] = {
         "can_excel_fill": False,
         "can_link_autofill": False,
         "can_gemini_ai": False,
+        "gemini_daily_cap": 0,
     },
     "TRIAL": {
         "tier": "TRIAL",
@@ -34,6 +35,7 @@ TIER_LIMITS: Dict[str, Dict[str, Any]] = {
         "can_excel_fill": False,
         "can_link_autofill": True,
         "can_gemini_ai": False,
+        "gemini_daily_cap": 0,
     },
     "STANDAR": {
         "tier": "STANDAR",
@@ -47,6 +49,7 @@ TIER_LIMITS: Dict[str, Dict[str, Any]] = {
         "can_excel_fill": True,
         "can_link_autofill": True,
         "can_gemini_ai": True,
+        "gemini_daily_cap": 10,
     },
     "PRO": {
         "tier": "PRO",
@@ -60,6 +63,7 @@ TIER_LIMITS: Dict[str, Dict[str, Any]] = {
         "can_excel_fill": True,
         "can_link_autofill": True,
         "can_gemini_ai": True,
+        "gemini_daily_cap": 80,
     },
     "VIP": {
         "tier": "VIP",
@@ -73,6 +77,7 @@ TIER_LIMITS: Dict[str, Dict[str, Any]] = {
         "can_excel_fill": True,
         "can_link_autofill": True,
         "can_gemini_ai": True,
+        "gemini_daily_cap": 150,
     },
     "ADMIN": {
         "tier": "ADMIN",
@@ -86,6 +91,7 @@ TIER_LIMITS: Dict[str, Dict[str, Any]] = {
         "can_excel_fill": True,
         "can_link_autofill": True,
         "can_gemini_ai": True,
+        "gemini_daily_cap": 500,
     },
 }
 

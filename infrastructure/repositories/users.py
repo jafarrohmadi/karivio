@@ -13,7 +13,7 @@ class UserRepository:
     def __init__(self, db):
         self.db = db
 
-    def create_user(self, user_id: str, email: str, full_name: str, password_hash: str, whatsapp: str = "", tier: str = "STANDAR") -> Dict[str, Any]:
+    def create_user(self, user_id: str, email: str, full_name: str, password_hash: str, whatsapp: str = "", tier: str = "UNPAID") -> Dict[str, Any]:
         now = datetime.now().isoformat()
         with self.db.get_conn() as conn:
             cur = conn.cursor()

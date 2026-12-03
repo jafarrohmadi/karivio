@@ -870,7 +870,7 @@
     "text",
     null,
     "YES",
-    "'PRO'::text"
+    "'UNPAID'::text"
    ],
    "whatsapp": [
     "text",

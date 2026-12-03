@@ -187,3 +187,16 @@ Dokumen ini mencatat seluruh Keputusan Arsitektur & Produk (*Architectural Decis
   4. Paket TRIAL mendapat penyusun lokal (`can_gemini_ai` tetap tidak aktif). Kuota harian Gemini per tier yang sudah ada tetap berlaku.
 - **Konsekuensi:** Pemeriksaan hanya menjaga angka, placeholder, dan panjang. Model masih bisa menambah kalimat yang terlalu bagus (misalnya "berhasil menyederhanakan proses"), sehingga UI meminta pengguna membaca ulang. Hasil autofill link kini memakai penyusun lokal yang sama, tanpa panggilan Gemini tambahan.
 
+---
+### DL-017: Kuota Gemini per Paket Ditegakkan di Satu Titik, dan Default Akun Baru UNPAID
+- **Status:** Accepted | **Tanggal:** 2026-12-03
+- **Alternatif dipertimbangkan:** Mengirim `user_id` dan `tier` lewat setiap fungsi AI; menegakkan kuota di tiap usecase.
+- **Konteks:** Audit menemukan bahwa batas Gemini per pengguna ("10x / 80x / 150x per hari") hampir tidak berlaku. Tailor CV, latihan interview, dan jawaban screening memanggil Gemini tanpa `user_id`, sehingga hanya batas global 250 panggilan per hari yang berlaku. AI Email Apply tidak mengirim `tier`, sehingga pengguna Platinum dan VIP dibatasi 10 panggilan seperti Gold. Penghitung ada di memori satu proses, hilang saat restart dan tidak dibagi antar worker. Beberapa pemanggil juga memakai `normalize_tier()` yang mengabaikan masa berlaku langganan. Terpisah dari itu, kolom `users.tier` berdefault `PRO` dan parameter repositori berdefault `STANDAR`, sehingga pembuatan akun yang lupa menyebut tier akan menghasilkan akun berbayar gratis.
+- **Keputusan:**
+  1. Batas Gemini harian per paket (`gemini_daily_cap`) ada di `domain/entitlements.py`, satu-satunya sumber. Paket tanpa AI bernilai 0.
+  2. `core.deps.get_current_user` mengikat pemanggil AI (pengguna dan paket yang sudah memperhitungkan masa berlaku) ke konteks request. `call_gemini_api` memakai konteks itu, dan paket dari sesi menang atas `tier` yang dikirim pemanggil. Panggilan tanpa pengguna ditolak (gagal tertutup) dan jatuh ke penyusun lokal.
+  3. Hitungan memakai `rate_store` bersama (Redis bila `REDIS_URL` diatur), jendela bergulir 24 jam. Batas global dicek lebih dulu agar kuota pengguna tidak terpakai saat batas global sudah penuh.
+  4. Migrasi 0003 mengubah default `users.tier` menjadi `UNPAID` (baris yang ada tidak diubah), dan default repositori menjadi `UNPAID`.
+  5. Tes mengunci angka kuota dan batas portal di landing dan halaman pricing agar sama dengan batas di kode.
+- **Konsekuensi:** Satu kolam Gemini per hari kini dipakai bersama oleh tailor CV, jawaban screening, Isi via Link (4 panggilan per tautan), email, cover letter, dan balas HRD. Pengguna Gold akan lebih cepat jatuh ke penyusun lokal daripada sebelumnya. Batas global (`GEMINI_GLOBAL_DAILY_CAP`, default 250) harus disesuaikan dengan jumlah pelanggan: jumlah batas per pengguna mudah melampauinya.
+

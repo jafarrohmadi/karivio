@@ -14,9 +14,11 @@ from typing import Dict, Optional
 
 from fastapi import HTTPException, Request
 
+from core.ai_drafter import bind_ai_caller
 from core.config import settings
 from core.ratelimit import rate_store
 from core.database import BASE_DIR, db
+from domain.entitlements import get_tier_policy
 from domain.exceptions import VaultLockedError
 from infrastructure.profile_vault import VaultedProfileStore
 
@@ -149,5 +151,8 @@ def get_current_user(request: Request) -> Optional[dict]:
     if token:
         user = db.sessions.get_session_user(token)
         if user:
+            # Every Gemini call made for this request is counted against this user and the plan they are on now.
+            bind_ai_caller(user.get("id"), get_tier_policy(user)["tier"])
             return user
+    bind_ai_caller(None, None)
     return None

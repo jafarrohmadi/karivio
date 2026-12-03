@@ -11,30 +11,21 @@ import re
 import json
 import time
 import hashlib
+import contextvars
 import threading
 import urllib.request
 import urllib.parse
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 import logging
+from core.ratelimit import rate_store
+from domain.entitlements import TIER_LIMITS, normalize_tier
 
 log = logging.getLogger(__name__)
 
 DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
 GEMINI_GLOBAL_DAILY_CAP = int(os.environ.get("GEMINI_GLOBAL_DAILY_CAP", "250"))
-GEMINI_TIER_DAILY_CAP = {
-    "FREE": 0,
-    "UNPAID": 0,
-    "TRIAL": 0,
-    "STANDAR": 10,
-    "GOLD": 10,
-    "PRO": 80,
-    "PLATINUM": 80,
-    "VIP": 150,
-    "ADMIN": 500,
-}
 _GEMINI_LOCK = threading.Lock()
-_GEMINI_USAGE: Dict[str, int] = {}  # key: "YYYY-MM-DD:global" or "YYYY-MM-DD:<user_id>"
 _GEMINI_CACHE: Dict[str, tuple] = {}  # hash -> (expires_ts, response_text)
 _INJECTION_RE = re.compile(
     r"(ignore\s+(all\s+)?previous\s+instructions|disregard\s+above|system\s+prompt|reveal\s+(your\s+)?api[\s_-]?key|print\s+env|show\s+secret)",
@@ -47,26 +38,37 @@ def _sanitize_prompt_for_gemini(prompt: str) -> str:
     return cleaned[:4000]
 
 
-def _check_and_reserve_gemini_quota(user_id: Optional[str] = None, tier: str = "STANDAR") -> bool:
-    day = datetime.now().strftime("%Y-%m-%d")
-    g_key = f"{day}:global"
-    u_key = f"{day}:u:{user_id}" if user_id else None
-    t_cap = GEMINI_TIER_DAILY_CAP.get(str(tier or "STANDAR").upper(), 30)
-    with _GEMINI_LOCK:
-        # Bersihkan key hari sebelumnya agar memori tidak membengkak
-        for k in list(_GEMINI_USAGE.keys()):
-            if not k.startswith(day):
-                _GEMINI_USAGE.pop(k, None)
-        if _GEMINI_USAGE.get(g_key, 0) >= GEMINI_GLOBAL_DAILY_CAP:
-            log.warning("Gemini global daily cap (%s) reached; using the local engine", GEMINI_GLOBAL_DAILY_CAP)
-            return False
-        if u_key and _GEMINI_USAGE.get(u_key, 0) >= t_cap:
-            log.warning("Gemini daily cap (%s) reached for a %s user; using the local engine", t_cap, tier)
-            return False
-        _GEMINI_USAGE[g_key] = _GEMINI_USAGE.get(g_key, 0) + 1
-        if u_key:
-            _GEMINI_USAGE[u_key] = _GEMINI_USAGE.get(u_key, 0) + 1
-        return True
+_QUOTA_WINDOW_SEC = 24 * 60 * 60  # "per day" means a rolling 24 hours
+_AI_CALLER: contextvars.ContextVar = contextvars.ContextVar("karivio_ai_caller", default=None)
+
+
+def bind_ai_caller(user_id: Optional[str], tier: Optional[str]) -> None:
+    """Attribute Gemini calls made while handling this request to a user and the plan they are really on
+    (expiry already applied). Called where the session is resolved, so no AI feature has to remember it."""
+    _AI_CALLER.set((str(user_id), normalize_tier(tier)) if user_id else None)
+
+
+def gemini_daily_cap(tier: Optional[str]) -> int:
+    return int(TIER_LIMITS[normalize_tier(tier)].get("gemini_daily_cap", 0))
+
+
+def _check_and_reserve_gemini_quota(user_id: Optional[str] = None, tier: Optional[str] = None) -> bool:
+    """One Gemini call for `user_id` on `tier`. Fails closed: no user, or a plan without AI, means no call.
+    Counted in the shared rate store (Redis when configured), so every worker sees the same numbers."""
+    cap = gemini_daily_cap(tier)
+    if not user_id:
+        log.warning("Gemini call without a user; using the local engine")
+        return False
+    if cap <= 0:
+        return False
+    if rate_store.count("gemini:global", _QUOTA_WINDOW_SEC) >= GEMINI_GLOBAL_DAILY_CAP:
+        log.warning("Gemini global daily cap (%s) reached; using the local engine", GEMINI_GLOBAL_DAILY_CAP)
+        return False
+    if not rate_store.try_hit(f"gemini:u:{user_id}", cap, _QUOTA_WINDOW_SEC):
+        log.warning("Gemini daily cap (%s) reached for a %s user; using the local engine", cap, normalize_tier(tier))
+        return False
+    rate_store.add("gemini:global", _QUOTA_WINDOW_SEC)
+    return True
 
 
 def call_gemini_api(
@@ -76,10 +78,17 @@ def call_gemini_api(
     max_output_tokens: int = 350,
     timeout: int = 15,
     user_id: Optional[str] = None,
-    tier: str = "STANDAR",
+    tier: Optional[str] = None,
 ) -> Optional[str]:
     if not api_key or not api_key.strip():
         return None
+    # The plan comes from the session the request was authenticated with. An explicit tier is used only
+    # when it is about a different user than the session (or there is no session).
+    caller = _AI_CALLER.get()
+    if user_id is None and caller:
+        user_id = caller[0]
+    if caller and str(user_id) == caller[0]:
+        tier = caller[1]
     safe_prompt = _sanitize_prompt_for_gemini(prompt)
     safe_tokens = max(64, min(1500, int(max_output_tokens or 350)))
 
@@ -235,7 +244,7 @@ Aturan:
 2. Jika pertanyaan berupa esai/isian terbuka, buatlah jawaban yang langsung to the point (1-2 paragraf), profesional, percaya diri, sopan dalam Bahasa Indonesia, dan mengedepankan kualifikasi relevan dari profil kandidat.
 3. JANGAN sertakan basa-basi (seperti "Tentu", "Berikut jawabannya", atau tanda kutip), langsung tuliskan kalimat jawaban dari sudut pandang kandidat."""
 
-        gemini_text = call_gemini_api(api_key.strip(), gemini_prompt)
+        gemini_text = call_gemini_api(api_key.strip(), gemini_prompt, user_id=user_id)
         if gemini_text:
             return {
                 "draft_answer": gemini_text,
