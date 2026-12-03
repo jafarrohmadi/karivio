@@ -38,10 +38,10 @@ def generate_session_token() -> str:
     return secrets.token_hex(32)
 
 def generate_invoice_no() -> str:
-    """Generate unique invoice reference (e.g. INV-20261109-7842)."""
+    """Invoice reference such as INV-20261109-A1B2C3D4. The old 4-digit suffix had only 9000 values a day, so a
+    busy day would eventually repeat one and fail the insert; 8 random hex digits make that practically impossible."""
     ts = datetime.now().strftime("%Y%m%d")
-    rnd = secrets.randbelow(9000) + 1000
-    return f"INV-{ts}-{rnd}"
+    return f"INV-{ts}-{secrets.token_hex(4).upper()}"
 
 def calculate_unique_code() -> int:
     """Generate 3-digit unique transfer code (100 - 999) for manual bank/QRIS reconciliation."""

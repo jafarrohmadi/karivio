@@ -103,13 +103,13 @@ def cmd(**kw):
 
 def make_create(rows=()):
     apps, act = FakeApplications(rows), FakeActivity()
-    return CreateApplication(apps, act, clock=lambda: 1_700_000_000.123), apps, act
+    return CreateApplication(apps, act, clock=lambda: 1_700_000_000.123, new_id=lambda: "fixedid"), apps, act
 
 
 def test_create_application_generates_ids_urls_and_logs():
     uc, apps, act = make_create()
     res = uc.execute(cmd())
-    assert res.created and res.job_id == "app-1700000000123"
+    assert res.created and res.job_id == "app-fixedid"
     assert apps.recorded[0]["url"] == "https://id.jobstreet.com/job-1700000000" and apps.recorded[0]["platform"] == "Jobstreet"
     assert act.events[0][:2] == ("user", "APPLY_RECORDED")
 

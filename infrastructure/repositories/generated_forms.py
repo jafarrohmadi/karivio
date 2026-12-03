@@ -7,12 +7,15 @@ import json
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
+from infrastructure.repositories import require_owner
+
 
 class GeneratedFormRepository:
     def __init__(self, db):
         self.db = db
 
-    def record_generated_form(self, original_filename: str, output_filename: str, file_path: str, matched_count: int, matched_details: List[str], user_id: str = "usr_demo"):
+    def record_generated_form(self, original_filename: str, output_filename: str, file_path: str, matched_count: int, matched_details: List[str], user_id: str = ""):
+        user_id = require_owner(user_id)
         now = datetime.now().isoformat()
         with self.db.get_conn() as conn:
             cur = conn.cursor()
@@ -25,34 +28,25 @@ class GeneratedFormRepository:
             return row["id"]
 
     def get_form_owner(self, output_filename: str) -> Optional[str]:
-        """Mengembalikan user_id pemilik berkas output (Excel/PDF) untuk validasi Anti-IDOR."""
+        """The single user a file belongs to. A name recorded for two different users is ambiguous, and an
+        ambiguous file belongs to nobody: the download check then refuses it instead of picking the latest."""
         with self.db.get_conn() as conn:
             cur = conn.cursor()
-            cur.execute(
-                "SELECT user_id FROM generated_forms WHERE output_filename = %s ORDER BY id DESC LIMIT 1",
-                (output_filename,),
-            )
-            row = cur.fetchone()
-            return row["user_id"] if row else None
+            cur.execute("SELECT DISTINCT user_id FROM generated_forms WHERE output_filename = %s LIMIT 2", (output_filename,))
+            owners = [r["user_id"] for r in cur.fetchall()]
+            return owners[0] if len(owners) == 1 else None
 
     def get_generated_forms(self, limit: int = 20, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        user_id = require_owner(user_id)
         with self.db.get_conn() as conn:
             cur = conn.cursor()
-            if user_id:
-                cur.execute("""
-                    SELECT id, original_filename, output_filename, file_path, matched_count, matched_details_json, created_at
-                    FROM generated_forms
-                    WHERE user_id = %s
-                    ORDER BY id DESC
-                    LIMIT %s
-                """, (user_id, limit))
-            else:
-                cur.execute("""
-                    SELECT id, original_filename, output_filename, file_path, matched_count, matched_details_json, created_at
-                    FROM generated_forms
-                    ORDER BY id DESC
-                    LIMIT %s
-                """, (limit,))
+            cur.execute("""
+                SELECT id, original_filename, output_filename, file_path, matched_count, matched_details_json, created_at
+                FROM generated_forms
+                WHERE user_id = %s
+                ORDER BY id DESC
+                LIMIT %s
+            """, (user_id, limit))
             rows = []
             for r in cur.fetchall():
                 d = dict(r)
@@ -62,3 +56,11 @@ class GeneratedFormRepository:
                     d["matched_details"] = []
                 rows.append(d)
             return rows
+
+    def file_paths_for_user(self, user_id: str) -> List[str]:
+        """Where this user's generated files are on disk (used to erase them with the account)."""
+        user_id = require_owner(user_id)
+        with self.db.get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT file_path FROM generated_forms WHERE user_id = %s AND file_path IS NOT NULL", (user_id,))
+            return [r["file_path"] for r in cur.fetchall() if r["file_path"]]

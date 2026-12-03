@@ -41,10 +41,11 @@
     "text",
     null,
     "YES",
-    "'usr_demo'::text"
+    null
    ]
   },
   "constraints": [
+   "FOREIGN KEY(user_id)",
    "PRIMARY KEY(id)"
   ],
   "indexes": [
@@ -170,19 +171,21 @@
    "user_id": [
     "text",
     null,
-    "YES",
-    "'usr_demo'::text"
+    "NO",
+    null
    ]
   },
   "constraints": [
-   "PRIMARY KEY(job_id)"
+   "FOREIGN KEY(user_id)",
+   "PRIMARY KEY(user_id,job_id)"
   ],
   "indexes": [
    "CREATE INDEX idx_applied_at ON public.applied_jobs USING btree (applied_at)",
    "CREATE INDEX idx_applied_platform ON public.applied_jobs USING btree (platform)",
    "CREATE INDEX idx_applied_status ON public.applied_jobs USING btree (status)",
    "CREATE INDEX idx_applied_user ON public.applied_jobs USING btree (user_id)",
-   "CREATE UNIQUE INDEX applied_jobs_pkey ON public.applied_jobs USING btree (job_id)"
+   "CREATE INDEX idx_applied_user_time ON public.applied_jobs USING btree (user_id, applied_at DESC)",
+   "CREATE UNIQUE INDEX applied_jobs_pkey ON public.applied_jobs USING btree (user_id, job_id)"
   ]
  },
  "candidate_profile": {
@@ -350,11 +353,12 @@
    "user_id": [
     "text",
     null,
-    "YES",
-    "'usr_demo'::text"
+    "NO",
+    null
    ]
   },
   "constraints": [
+   "FOREIGN KEY(user_id)",
    "PRIMARY KEY(id)"
   ],
   "indexes": [
@@ -396,6 +400,7 @@
    ]
   },
   "constraints": [
+   "FOREIGN KEY(user_id)",
    "PRIMARY KEY(token)"
   ],
   "indexes": [
@@ -576,11 +581,12 @@
    "user_id": [
     "text",
     null,
-    "YES",
-    "'usr_demo'::text"
+    "NO",
+    null
    ]
   },
   "constraints": [
+   "FOREIGN KEY(user_id)",
    "PRIMARY KEY(id)"
   ],
   "indexes": [
@@ -642,11 +648,12 @@
    "user_id": [
     "text",
     null,
-    "YES",
-    "'usr_demo'::text"
+    "NO",
+    null
    ]
   },
   "constraints": [
+   "FOREIGN KEY(user_id)",
    "PRIMARY KEY(id)"
   ],
   "indexes": [
@@ -719,6 +726,8 @@
    ]
   },
   "constraints": [
+   "FOREIGN KEY(referred_user_id)",
+   "FOREIGN KEY(referrer_user_id)",
    "PRIMARY KEY(id)",
    "UNIQUE(referred_user_id)"
   ],
@@ -791,6 +800,7 @@
    ]
   },
   "constraints": [
+   "FOREIGN KEY(user_id)",
    "PRIMARY KEY(token)"
   ],
   "indexes": [

@@ -284,6 +284,16 @@ def seed_all(reset: bool = True):
     now = datetime.now()
 
     with db.get_conn() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT 1 FROM users WHERE id = 'usr_demo'")
+        if not cur.fetchone():
+            import core.auth as auth_mod
+            now_s = now.isoformat()
+            cur.execute(
+                "INSERT INTO users (id, email, full_name, password_hash, whatsapp, tier, status, created_at, last_login) "
+                "VALUES ('usr_demo', 'demo@karivio.app', 'Alex Morgan', %s, '+62 812-0000-0000', 'PRO', 'ACTIVE', %s, %s) "
+                "ON CONFLICT DO NOTHING",
+                (auth_mod.hash_password(os.urandom(12).hex()), now_s, now_s))
         if reset:
             log.info("Resetting demo table data for usr_demo...")
             conn.execute("DELETE FROM applied_jobs WHERE user_id = 'usr_demo'")
@@ -299,7 +309,7 @@ def seed_all(reset: bool = True):
     # 2. Seed QA Bank
     log.info("Seeding QA Bank...")
     for q in QA_SEED_DATA:
-        db.qa.add_qa(question=q["question"], answer=q["answer"], category=q["category"])
+        db.qa.add_qa(question=q["question"], answer=q["answer"], category=q["category"], user_id="usr_demo")
 
     # 3. Seed Sample Applied Jobs
     log.info("Seeding sample applied jobs for demo user...")
@@ -313,8 +323,8 @@ def seed_all(reset: bool = True):
         with db.get_conn() as conn:
             conn.execute("""
                 INSERT INTO pending_questions (
-                    platform, job_id, job_title, company, question_text, question_type, options, status, user_answer, created_at, answered_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    user_id, platform, job_id, job_title, company, question_text, question_type, options, status, user_answer, created_at, answered_at
+                ) VALUES ('usr_demo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 pq["platform"], job_ref, pq["job_title"], pq["company"], pq["question_text"],
                 pq["question_type"], json.dumps(pq["options"], ensure_ascii=False), pq["status"],
@@ -331,7 +341,7 @@ def seed_all(reset: bool = True):
         ("bot", "SYSTEM", "Pemeriksaan kuota harian: 14 dari 30 lowongan terkirim (Aman)")
     ]
     for src, evt, msg in initial_logs:
-        db.activity.log_activity(source=src, event_type=evt, message=msg)
+        db.activity.log_activity(source=src, event_type=evt, message=msg, user_id="usr_demo")
 
     # 6. Seed App Settings
     log.info("Seeding App Settings...")

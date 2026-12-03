@@ -174,7 +174,7 @@ def generate_ai_draft_answer(question: str, options: Optional[List[str]] = None,
     try:
         import re as _re
         from core.database import db as _db
-        qa_items = _db.qa.get_qa_list(user_id=user_id) if user_id else _db.qa.get_qa_list(user_id="usr_demo")
+        qa_items = _db.qa.get_qa_list(user_id=user_id) if user_id else []
         _stopwords = {
             "apakah", "bagaimana", "berapa", "jelaskan", "ceritakan", "sebutkan", "mengapa", "kenapa",
             "kapan", "dimana", "siapa", "anda", "kamu", "saya", "yang", "dalam", "untuk", "dengan",

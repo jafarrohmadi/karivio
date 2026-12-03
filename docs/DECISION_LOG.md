@@ -213,3 +213,18 @@ Dokumen ini mencatat seluruh Keputusan Arsitektur & Produk (*Architectural Decis
   5. Interview AI hanya untuk Platinum (sesuai iklan), dan Red Flag, Salary Guard, serta Auto-Learn tidak lagi dijual sebagai fitur Platinum karena berjalan di ekstensi untuk semua paket.
 - **Konsekuensi:** Garansi perpanjangan 30 hari kini hanya berlaku untuk Gold dan Platinum. Sebelum VIP dijual, tentukan isinya, harganya, dan batas Gemini yang menutup biaya, lalu hapus `COMING_SOON_TIERS` di `domain/billing.py` dan perbarui kartunya.
 
+---
+### DL-019: Integritas Database: Kunci per Pengguna, FK, Token Ter-hash, Penghapusan Lengkap
+- **Status:** Accepted | **Tanggal:** 2026-12-03 | **Migrasi:** `0004_per_user_keys_and_integrity`
+- **Alternatif dipertimbangkan:** PK surrogate UUID untuk `applied_jobs`; mengubah semua PK serial menjadi UUID; menghapus baris yatim di dalam migrasi.
+- **Konteks:** `applied_jobs` berkunci `job_id` global dan `record_application` memakai `ON CONFLICT (job_id) DO UPDATE ... WHERE user_id = ...`. Dua pengguna yang melamar lowongan yang sama membuat baris pengguna kedua dibuang diam-diam (sukses dikembalikan, baris tidak tampil, kuota harian 0). Database tidak punya foreign key, sehingga baris yatim menumpuk. Token sesi dan reset password tersimpan polos. ID pengguna `usr_<ms>` bisa ditebak dan bisa bentrok. `core/multi_cv.py` kehilangan data pada penyimpanan bersamaan (hanya 9 dari 24 pengguna bertahan pada uji paralel). Penghapusan akun meninggalkan file hasil, data varian CV, dan menghapus catatan pembayaran. Banyak repositori punya cabang "semua pengguna" atau default `usr_demo`.
+- **Keputusan:**
+  1. PK `applied_jobs` menjadi `(user_id, job_id)`. `job_id` tetap kunci yang dilihat klien (API dan ekstensi), jadi surrogate UUID ditolak.
+  2. ID baru memakai `uuid4().hex` (pengguna, link, email, app, hrsync, invoice). ID lama tidak diubah. PK serial dipertahankan karena semua kueri sudah dibatasi `user_id`.
+  3. FK `ON DELETE CASCADE` ditambahkan `NOT VALID` (berlaku untuk baris baru, yatim lama ditoleransi). Migrasi tidak menghapus apa pun. Yatim dibersihkan hanya lewat `scripts/purge_orphans.py --apply` (default dry-run, `--keep-profile ID` untuk menyelamatkan profil).
+  4. Token sesi dan reset disimpan sebagai SHA-256 di dalam `SessionRepository`. Token yang ada di-hash di tempat oleh migrasi, cookie lama tetap berlaku.
+  5. Repositori memanggil `require_owner(user_id)` dan menolak pemilik kosong. Log tanpa pemilik disimpan dengan `user_id NULL`.
+  6. `confirm_payment` hanya untuk PENDING, memakai `FOR UPDATE`, dan tidak menurunkan paket aktif yang lebih tinggi. `reject_payment` hanya untuk PENDING.
+  7. Hapus akun: pembayaran dianonimkan (`user_id='deleted'`, nama, email, WA, catatan dikosongkan), bukan dihapus. File hasil di `generated_forms/`, varian CV, dan `referred_by` milik orang lain ikut dibersihkan.
+  8. `multi_cv` memakai RLock proses dan `fcntl.flock`, tulis atomik.
+- **Konsekuensi:** Deploy: jalankan `make migrate` sebelum restart (kode lama gagal di skema baru karena `ON CONFLICT (job_id)`). Retensi pembayaran anonim perlu dikonfirmasi ke akuntan. Belum ditangani: kolom TIMESTAMP tanpa zona waktu dengan `CURRENT_DATE` (reset kuota harian mengikuti zona waktu DB, UTC = 07:00 WIB), dan `bot_state` global di `core/deps.py` yang dipakai bersama semua pengguna.

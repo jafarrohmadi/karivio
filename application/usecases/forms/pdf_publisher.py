@@ -23,11 +23,14 @@ class ExportedPdf:
 
 class PublishPdf:
     def __init__(self, renderer: PdfRenderer, files: FormFiles, forms: GeneratedForms,
-                 now: Callable[[], datetime] = datetime.now):
+                 now: Callable[[], datetime] = datetime.now, new_token: Callable[[], str] = lambda: ""):
         self._renderer, self._files, self._forms, self._now = renderer, files, forms, now
+        self._new_token = new_token
 
     def execute(self, user_id: str, html: str, person_name: str, source_label: str) -> ExportedPdf:
-        filename = ats_pdf_name(person_name, self._now().strftime("%Y%m%d_%H%M%S"))
+        stamp = self._now().strftime("%Y%m%d_%H%M%S")
+        token = self._new_token()
+        filename = ats_pdf_name(person_name, f"{stamp}_{token}" if token else stamp)
         path = self._files.output_path(filename)
         try:
             self._renderer.render(html, path)

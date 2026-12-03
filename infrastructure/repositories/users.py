@@ -3,10 +3,32 @@ repositories/users.py
 Users, trials, tiers and account deletion.
 SQL lives here; handlers and use cases call these methods instead of writing queries.
 """
+import logging
+import os
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from domain.auth import TRIAL_CLAIM_TOMBSTONE, phone_claim_key
+from infrastructure.repositories import require_owner
+
+log = logging.getLogger(__name__)
+
+# Generated Excel/PDF files live here; nothing outside this folder is ever deleted on behalf of a user.
+OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "generated_forms")
+
+
+def _erase_files(paths: List[str]) -> int:
+    root = os.path.realpath(OUTPUT_DIR) + os.sep
+    removed = 0
+    for path in paths:
+        try:
+            real = os.path.realpath(path)
+            if real.startswith(root) and os.path.isfile(real):
+                os.remove(real)
+                removed += 1
+        except OSError:
+            log.warning("could not remove a generated file during account erasure")
+    return removed
 
 
 class UserRepository:
@@ -150,9 +172,17 @@ class UserRepository:
             return cur.rowcount > 0
 
     def delete_user_account_and_data(self, user_id: str) -> bool:
-        """UU PDP No. 27/2022: Permanently deletes user, sessions, applications, QA bank, forms, logs, and profiles."""
+        """UU PDP No. 27/2022: erase the person and everything that identifies them.
+
+        Rows go in one transaction, then the files they pointed at and the stored CV variants. Two things are
+        kept on purpose and stripped of identity: the trial lock (anti-abuse, see below) and the invoices
+        (the amount, plan and dates are a financial record the business has to keep; name, e-mail, the
+        WhatsApp link and the notes are cleared and the owner becomes the same tombstone)."""
+        user_id = require_owner(user_id)
         with self.db.get_conn() as conn:
             cur = conn.cursor()
+            cur.execute("SELECT file_path FROM generated_forms WHERE user_id = %s", (user_id,))
+            file_paths = [r["file_path"] for r in cur.fetchall() if r["file_path"]]
             cur.execute("DELETE FROM user_sessions WHERE user_id = %s", (user_id,))
             cur.execute("DELETE FROM applied_jobs WHERE user_id = %s", (user_id,))
             cur.execute("DELETE FROM qa_bank WHERE user_id = %s", (user_id,))
@@ -160,10 +190,21 @@ class UserRepository:
             cur.execute("DELETE FROM activity_logs WHERE user_id = %s", (user_id,))
             cur.execute("DELETE FROM candidate_profile WHERE id = %s", (user_id,))
             cur.execute("DELETE FROM generated_forms WHERE user_id = %s", (user_id,))
-            cur.execute("DELETE FROM payments WHERE user_id = %s", (user_id,))
+            cur.execute(
+                "UPDATE payments SET user_id = %s, user_name = '', user_email = '', wa_link = '', notes = '' WHERE user_id = %s",
+                (TRIAL_CLAIM_TOMBSTONE, user_id),
+            )
             cur.execute("DELETE FROM referral_rewards WHERE referrer_user_id = %s OR referred_user_id = %s", (user_id, user_id))
+            cur.execute("UPDATE users SET referred_by = NULL WHERE referred_by = %s", (user_id,))
             cur.execute("DELETE FROM password_resets WHERE user_id = %s", (user_id,))
             # Trial locks must outlive the account (anti-abuse) but no longer point at a person.
             cur.execute("UPDATE trial_claims SET user_id = %s WHERE user_id = %s", (TRIAL_CLAIM_TOMBSTONE, user_id))
             cur.execute("DELETE FROM users WHERE id = %s", (user_id,))
-            return True
+        # After the commit: the rows are gone for good, now the files and the JSON store.
+        _erase_files(file_paths)
+        try:
+            from core.multi_cv import delete_all_for_user
+            delete_all_for_user(user_id)
+        except Exception:
+            log.exception("could not erase stored CV variants during account erasure")
+        return True

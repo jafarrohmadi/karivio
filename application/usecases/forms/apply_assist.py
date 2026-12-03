@@ -3,6 +3,7 @@ application/usecases/forms/apply_assist.py
 Application helpers: fill a form from a job link, draft an application email, log an emailed application.
 """
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Mapping, Optional
 
@@ -35,8 +36,10 @@ class AutofillOutcome:
 
 class AutofillFromLink:
     def __init__(self, profiles: DocumentProfiles, engine: LinkAutofillEngine, keys: AiKeys, apps: ApplicationRepository,
-                 activity: ActivityLog, clock: Callable[[], float] = time.time):
+                 activity: ActivityLog, clock: Callable[[], float] = time.time,
+                 new_id: Callable[[], str] = lambda: uuid.uuid4().hex):
         self._profiles, self._engine, self._keys, self._apps, self._activity, self._clock = profiles, engine, keys, apps, activity, clock
+        self._new_id = new_id
 
     def execute(self, cmd: AutofillCommand) -> AutofillOutcome:
         user = cmd.user
@@ -54,7 +57,7 @@ class AutofillFromLink:
         except ValueError as exc:
             raise ValidationFailedError(str(exc))
         meta = result["meta"]
-        job_id = f"link-{int(self._clock() * 1000)}"
+        job_id = f"link-{self._new_id()}"
         if cmd.record_to_crm:
             status = (cmd.status or "APPLIED").strip().upper()
             self._apps.record(
@@ -112,16 +115,16 @@ class DraftCoverLetter:
 
 
 class RecordEmailApplication:
-    def __init__(self, apps: ApplicationRepository, activity: ActivityLog, clock: Callable[[], float] = time.time):
-        self._apps, self._activity, self._clock = apps, activity, clock
-
+    def __init__(self, apps: ApplicationRepository, activity: ActivityLog, clock: Callable[[], float] = time.time,
+                 new_id: Callable[[], str] = lambda: uuid.uuid4().hex):
+        self._apps, self._activity, self._clock, self._new_id = apps, activity, clock, new_id
     def execute(self, user_id: str, to_email: str, title: str, company: str, subject: str, location: str) -> Dict[str, str]:
         to_email = (to_email or "").strip()
         title = (title or "Staff / Specialist").strip()
         company = (company or "Perusahaan Tujuan").strip()
         subject = (subject or "").strip()
         location = (location or "Indonesia").strip()
-        job_id = f"email-{int(self._clock() * 1000)}"
+        job_id = f"email-{self._new_id()}"
         self._apps.record(
             user_id, job_id=job_id, platform="Email HRD", title=title, company=company, location=location,
             url=f"mailto:{to_email}" if to_email else "", status="APPLIED",

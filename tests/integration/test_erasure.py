@@ -41,6 +41,7 @@ def test_deleting_an_account_leaves_no_identifying_rows(db, make_user):
     finally:
         with db.get_conn() as conn:             # the anonymous lock is meant to outlive the account; do not litter the dev DB
             conn.execute("DELETE FROM trial_claims WHERE claim_key = %s", (lock,))
+            conn.execute("DELETE FROM payments WHERE invoice_no = %s", ("INV-ER-" + uid[-6:],))   # kept, anonymously, on purpose
 
 
 def test_the_trial_lock_survives_deletion_but_is_anonymous(db, make_user):

@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta
+import pytest
+from domain.exceptions import ValidationFailedError
 
 
 # ---- users -------------------------------------------------------------------------------------
@@ -144,7 +146,8 @@ def test_referral_commission_is_paid_once_on_first_confirmed_payment(db, make_us
     db.payments.confirm_payment(inv)
     summary = db.referrals.get_referral_summary(referrer, "Referrer")
     assert (summary["total_invited"], summary["paid_referrals"], summary["total_commission"], summary["bonus_quota"]) == (1, 1, 9800, 10)
-    db.payments.confirm_payment(inv)  # confirming again must not pay twice
+    with pytest.raises(ValidationFailedError):
+        db.payments.confirm_payment(inv)  # confirming again must not pay twice, nor grant another 30 days
     assert db.referrals.get_referral_summary(referrer, "Referrer")["total_commission"] == 9800
 
 

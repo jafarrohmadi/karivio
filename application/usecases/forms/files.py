@@ -35,14 +35,21 @@ class FilledForm:
 
 class FillExcelForm:
     def __init__(self, profiles: DocumentProfiles, filler: ExcelFiller, files: FormFiles, forms: GeneratedForms,
-                 activity: ActivityLog, max_bytes: int, now: Callable[[], datetime] = datetime.now):
+                 activity: ActivityLog, max_bytes: int, now: Callable[[], datetime] = datetime.now,
+                 new_token: Callable[[], str] = lambda: ""):
         self._profiles, self._filler, self._files, self._forms = profiles, filler, files, forms
-        self._activity, self._max_bytes, self._now = activity, max_bytes, now
+        self._activity, self._max_bytes, self._now, self._new_token = activity, max_bytes, now, new_token
+    def _stamp(self) -> str:
+        """Timestamp plus an optional random token. Names built from the clock alone repeat when two people act
+        in the same second, and the second file then replaces the first. Production wiring supplies the token."""
+        stamp = self._now().strftime("%Y%m%d_%H%M%S")
+        token = self._new_token()
+        return f"{stamp}_{token}" if token else stamp
 
     def execute(self, user: Mapping[str, Any], filename: str, stream: BinaryIO, vault_key: Optional[str]) -> FilledForm:
         ensure_feature(get_tier_policy(user), "can_excel_fill", "Isi Biodata Excel HRD")
         validate_excel_filename(filename)
-        stamp = self._now().strftime("%Y%m%d_%H%M%S")
+        stamp = self._stamp()
         safe_name = sanitize_upload_name(filename)
         input_path = self._files.new_upload_path(stamp, safe_name)
         self._files.save_upload(input_path, stream)
@@ -69,14 +76,21 @@ class FillExcelForm:
 
 class FillSampleForm:
     def __init__(self, profiles: DocumentProfiles, filler: ExcelFiller, files: FormFiles, forms: GeneratedForms,
-                 activity: ActivityLog, now: Callable[[], datetime] = datetime.now):
+                 activity: ActivityLog, now: Callable[[], datetime] = datetime.now,
+                 new_token: Callable[[], str] = lambda: ""):
         self._profiles, self._filler, self._files, self._forms = profiles, filler, files, forms
-        self._activity, self._now = activity, now
+        self._activity, self._now, self._new_token = activity, now, new_token
+    def _stamp(self) -> str:
+        """Timestamp plus an optional random token. Names built from the clock alone repeat when two people act
+        in the same second, and the second file then replaces the first. Production wiring supplies the token."""
+        stamp = self._now().strftime("%Y%m%d_%H%M%S")
+        token = self._new_token()
+        return f"{stamp}_{token}" if token else stamp
 
     def execute(self, user: Mapping[str, Any], vault_key: Optional[str]) -> FilledForm:
         ensure_feature(get_tier_policy(user), "can_excel_fill", "Isi Biodata Excel HRD")
         template = self._files.sample_template()
-        output_name = f"Terisi_{self._now().strftime('%Y%m%d_%H%M%S')}_Contoh_Biodata_Karivio.xlsx"
+        output_name = f"Terisi_{self._stamp()}_Contoh_Biodata_Karivio.xlsx"
         output_path = self._files.output_path(output_name)
         try:
             profile = self._profiles.vaulted(user, vault_key)

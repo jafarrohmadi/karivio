@@ -44,9 +44,10 @@ class ImportCv:
         files: GeneratedFiles,
         activity: ActivityLog,
         now: Callable[[], datetime] = datetime.now,
+        new_token: Callable[[], str] = lambda: "",
     ):
         self._store, self._documents, self._ats_pdf = store, documents, ats_pdf
-        self._files, self._activity, self._now = files, activity, now
+        self._files, self._activity, self._now, self._new_token = files, activity, now, new_token
 
     def execute(self, cmd: ImportCvCommand) -> ImportCvResult:
         uid = cmd.user["id"]
@@ -70,6 +71,8 @@ class ImportCv:
 
         person = safe_file_label(merged["personal_info"].get("full_name") or "Kandidat")
         stamp = self._now().strftime("%Y%m%d_%H%M%S")
+        token = self._new_token()
+        stamp = f"{stamp}_{token}" if token else stamp
         ats_name, ats_url = self._build_ats_pdf(uid, person, stamp, merged, upload.filename, filled)
         saved_name = ats_name
         if not saved_name and upload.extension == "pdf":

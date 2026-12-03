@@ -39,6 +39,7 @@ def make_user(db):
     yield _make
     for user_id in created:
         with db.get_conn() as conn:
+            conn.execute("DELETE FROM payments WHERE user_id = %s", (user_id,))
             conn.execute("DELETE FROM trial_claims WHERE user_id = %s", (user_id,))
             conn.execute("DELETE FROM password_resets WHERE user_id = %s", (user_id,))
         db.users.delete_user_account_and_data(user_id)

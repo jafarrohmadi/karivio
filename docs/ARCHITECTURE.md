@@ -113,6 +113,8 @@ Seluruh state aplikasi disimpan secara persisten di **PostgreSQL 18** (database:
 | `activity_logs` | Log aktivitas sistem & umpan riwayat *Web Autopilot* | `id`, `user_id`, `source`, `event_type`, `message`, `created_at` |
 | `payments` *(Nonaktif Sementara)* | Pencatatan invoice QRIS manual (lihat `DL-007`) | `invoice_no`, `user_id`, `plan_name`, `amount`, `unique_code`, `total_amount`, `status` |
 
+Catatan integritas (`DL-019`, migrasi 0004): `applied_jobs` berkunci `(user_id, job_id)`; tabel milik pengguna punya FK `ON DELETE CASCADE` ke `users`; `user_sessions.token` dan `password_resets.token` disimpan sebagai SHA-256; ID baru memakai `uuid4().hex`. Baris yatim lama dibersihkan manual dengan `scripts/purge_orphans.py` (dry-run default, `--apply` untuk menghapus).
+
 ---
 
 ## 4. Kontrak Endpoint API Utama (`server.py`)

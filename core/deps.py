@@ -86,7 +86,7 @@ def add_log(msg: str, source: str = "bot", event_type: str = "SYSTEM", user_id: 
     timestamp = datetime.now().strftime("%H:%M:%S")
     formatted = f"[{timestamp}] {msg}"
     with bot_lock:
-        active_uid = user_id or bot_state.get("user_id") or "usr_demo"
+        active_uid = user_id or bot_state.get("user_id") or None
         bot_state["logs"].append(formatted)
         if len(bot_state["logs"]) > 300:
             bot_state["logs"].pop(0)

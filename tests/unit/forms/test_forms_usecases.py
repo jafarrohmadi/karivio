@@ -515,13 +515,13 @@ class FakeTrackerRecorder(FakeTrackerApps):
 
 def make_autofill(profiles=None, engine=None):
     parts = dict(profiles=profiles or FakeProfiles(), engine=engine or FakeLinkEngine(), apps=FakeTrackerRecorder(), act=FakeActivity())
-    return AutofillFromLink(parts["profiles"], parts["engine"], FakeKeys(), parts["apps"], parts["act"], clock=lambda: 1_700_000_000.5), parts
+    return AutofillFromLink(parts["profiles"], parts["engine"], FakeKeys(), parts["apps"], parts["act"], clock=lambda: 1_700_000_000.5, new_id=lambda: "fixedid"), parts
 
 
 def test_autofill_from_link_fills_logs_and_records_to_the_crm():
     uc, p = make_autofill()
     out = uc.execute(AutofillCommand(user=PRO, vault_key="1", url="  https://boards.greenhouse.io/x/jobs/1 ", status="interview"))
-    assert out.job_id == "link-1700000000500" and out.result["filled_count"] == 12
+    assert out.job_id == "link-fixedid" and out.result["filled_count"] == 12
     uid, fields = p["apps"].recorded[0]
     assert uid == "u1" and fields["status"] == "INTERVIEW" and "12 field terisi" in fields["notes"]
     assert p["act"].events[0][1] == "LINK_AUTOFILL" and p["engine"].calls[0][2] == "KEY"
@@ -583,9 +583,9 @@ def test_email_draft_checks_plan_vault_and_input():
 
 def test_recording_an_emailed_application_uses_sensible_defaults():
     apps, act = FakeTrackerRecorder(), FakeActivity()
-    out = RecordEmailApplication(apps, act, clock=lambda: 1_700_000_000.0).execute("u1", " hr@x.id ", "", "", "S" * 200, "")
+    out = RecordEmailApplication(apps, act, clock=lambda: 1_700_000_000.0, new_id=lambda: "fixedid").execute("u1", " hr@x.id ", "", "", "S" * 200, "")
     uid, fields = apps.recorded[0]
-    assert out == {"job_id": "email-1700000000000", "company": "Perusahaan Tujuan"}
+    assert out == {"job_id": "email-fixedid", "company": "Perusahaan Tujuan"}
     assert fields["title"] == "Staff / Specialist" and fields["location"] == "Indonesia" and fields["url"] == "mailto:hr@x.id"
     assert fields["notes"].endswith("S" * 80) and len(fields["notes"].split("Subjek: ")[1]) == 80
     assert act.events[0][1] == "EMAIL_APPLY" and act.events[0][3] == "u1"

@@ -72,7 +72,7 @@ class SyncHrMessage:
         profiles: CandidateProfiles,
         analyzer: HrMessageAnalyzer,
         activity: ActivityLog,
-        new_job_id: Callable[[], str] = lambda: f"hrsync_{uuid.uuid4().hex[:10]}",
+        new_job_id: Callable[[], str] = lambda: f"hrsync_{uuid.uuid4().hex}",
     ):
         self._apps, self._qa, self._profiles = apps, qa, profiles
         self._analyzer, self._activity, self._new_job_id = analyzer, activity, new_job_id

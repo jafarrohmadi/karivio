@@ -2,7 +2,7 @@
 infrastructure/adapters/billing.py
 Adapters that satisfy the billing ports using the existing SQL repositories.
 """
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from domain.entities.payment import Payment
 
@@ -34,7 +34,7 @@ class SqlActivityLog:
     def __init__(self, activity):
         self._activity = activity
 
-    def record(self, source: str, event_type: str, message: str, user_id: str = "usr_demo") -> None:
+    def record(self, source: str, event_type: str, message: str, user_id: Optional[str] = None) -> None:
         self._activity.log_activity(source=source, event_type=event_type, message=message, user_id=user_id)
 
 

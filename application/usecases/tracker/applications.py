@@ -3,13 +3,18 @@ application/usecases/tracker/applications.py
 Job application CRM: list, duplicate check, create, edit, status, delete, follow-up templates.
 """
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from application.interfaces.common import ActivityLog
 from application.interfaces.tracker import ApplicationRepository, CandidateProfiles, FollowupTemplates
-from domain.exceptions import NotFoundError
+from domain.exceptions import NotFoundError, ValidationFailedError
 from domain.tracker import DEFAULT_COMPANY, DEFAULT_TITLE
+
+
+# applied_jobs.job_id is VARCHAR(100)
+MAX_JOB_ID_LENGTH = 100
 
 
 class ListApplications:
@@ -65,14 +70,16 @@ class CreateApplicationResult:
 
 
 class CreateApplication:
-    def __init__(self, apps: ApplicationRepository, activity: ActivityLog, clock: Callable[[], float] = time.time):
-        self._apps, self._activity, self._clock = apps, activity, clock
-
+    def __init__(self, apps: ApplicationRepository, activity: ActivityLog, clock: Callable[[], float] = time.time,
+                 new_id: Callable[[], str] = lambda: uuid.uuid4().hex):
+        self._apps, self._activity, self._clock, self._new_id = apps, activity, clock, new_id
     def execute(self, cmd: CreateApplicationCommand) -> CreateApplicationResult:
         title = cmd.title.strip() or DEFAULT_TITLE
         company = cmd.company.strip() or DEFAULT_COMPANY
         now = self._clock()
-        job_id = cmd.job_id or f"app-{int(now * 1000)}"
+        job_id = (cmd.job_id or "").strip() or f"app-{self._new_id()}"
+        if len(job_id) > MAX_JOB_ID_LENGTH:
+            raise ValidationFailedError(f"ID lowongan terlalu panjang (maksimal {MAX_JOB_ID_LENGTH} karakter).")
         existing = self._apps.find_duplicate(cmd.user_id, cmd.job_id, cmd.url, title, company)
         if existing and not cmd.allow_duplicate:
             return CreateApplicationResult(False, existing.get("job_id", job_id), title, company, existing)

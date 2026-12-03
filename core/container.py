@@ -3,6 +3,7 @@ core/container.py
 Composition root: builds use cases from concrete adapters. Controllers receive them with
 FastAPI's Depends(...); tests build the same use cases with in-memory fakes instead.
 """
+import uuid
 from application.usecases.admin.console import ConfirmPayment, GetAdminOverview, RejectPayment, SetUserTier
 from application.usecases.auth.account import DeleteAccount, GetReferralSummary, RevokeSessions
 from application.usecases.auth.login import Login
@@ -128,6 +129,11 @@ from infrastructure.adapters.billing import SqlActivityLog, SqlPaymentRepository
 
 
 # ---- billing ----------------------------------------------------------------------------------
+def _file_token() -> str:
+    """Random part of every generated file name, so two people acting in the same second never share a path."""
+    return uuid.uuid4().hex[:12]
+
+
 def create_payment_order_usecase() -> CreatePaymentOrder:
     return CreatePaymentOrder(
         payments=SqlPaymentRepository(db.payments),
@@ -308,7 +314,7 @@ def ai_settings_usecase() -> GetAiSettings:
 
 def import_cv_usecase() -> ImportCv:
     return ImportCv(_profile_store, CvParserDocuments(), PlaywrightAtsCvPdf(),
-                    OutputDirFiles(OUTPUT_DIR, db.generated_forms), SqlActivityLog(db.activity))
+                    OutputDirFiles(OUTPUT_DIR, db.generated_forms), SqlActivityLog(db.activity), new_token=_file_token)
 
 
 # ---- bot --------------------------------------------------------------------------------------
@@ -364,11 +370,12 @@ def _generated_forms() -> SqlGeneratedForms:
 
 
 def fill_excel_usecase() -> FillExcelForm:
-    return FillExcelForm(_doc_profiles(), ExcelBiodataFiller(), _form_files(), _generated_forms(), _activity(), MAX_EXCEL_UPLOAD_BYTES)
+    return FillExcelForm(_doc_profiles(), ExcelBiodataFiller(), _form_files(), _generated_forms(), _activity(), MAX_EXCEL_UPLOAD_BYTES,
+                         new_token=_file_token)
 
 
 def fill_sample_usecase() -> FillSampleForm:
-    return FillSampleForm(_doc_profiles(), ExcelBiodataFiller(), _form_files(), _generated_forms(), _activity())
+    return FillSampleForm(_doc_profiles(), ExcelBiodataFiller(), _form_files(), _generated_forms(), _activity(), new_token=_file_token)
 
 
 def list_forms_usecase() -> ListForms:
@@ -384,7 +391,7 @@ def tailor_cv_usecase() -> TailorCv:
 
 
 def export_cv_pdf_usecase() -> ExportCvPdf:
-    publisher = PublishPdf(ChromiumPdfRenderer(), _form_files(), _generated_forms())
+    publisher = PublishPdf(ChromiumPdfRenderer(), _form_files(), _generated_forms(), new_token=_file_token)
     return ExportCvPdf(_doc_profiles(), AtsCvEngine(), publisher, MiddlewareRateLimiter())
 
 

@@ -4,6 +4,7 @@ Create an account (tier UNPAID until a payment is confirmed), onboard it and ope
 """
 import logging
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Callable
 
@@ -35,7 +36,9 @@ class RegisterResult:
 
 
 def _default_user_id() -> str:
-    return f"usr_{int(time.time() * 1000)}"
+    """Random and unguessable. A timestamp collides when two people register in the same millisecond and
+    lets anyone predict the ids of accounts created around a known time."""
+    return f"usr_{uuid.uuid4().hex}"
 
 
 class Register:

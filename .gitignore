@@ -44,3 +44,5 @@ founder/
 
 # Local scratch (screenshots, before/after renders)
 tmp/
+data/cv_variants.lock
+data/*.tmp
