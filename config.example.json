@@ -1,0 +1,13 @@
+{
+  "app_name": "Karivio AI Career OS",
+  "environment": "development",
+  "ai_settings": {
+    "provider": "gemini",
+    "gemini_api_key": "",
+    "model": "gemini-flash-latest"
+  },
+  "safety_defaults": {
+    "min_delay_seconds": 15,
+    "max_delay_seconds": 45
+  }
+}

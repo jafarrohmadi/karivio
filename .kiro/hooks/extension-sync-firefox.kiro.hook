@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "name": "Auto-Sync Firefox MV3 Extension Build",
+  "description": "Rebuilds the Firefox MV3 extension package whenever Chrome extension source files change so both browser targets stay in parity.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "extension/**/*.js",
+      "extension/**/*.json",
+      "extension/**/*.html",
+      "extension/**/*.css"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "If the edited file is a .js file, run `node --check` on it and fix any syntax error. Then run `make ext-firefox` to rebuild the Firefox MV3 package from the Chrome source, and report whether the build succeeded. If the edit touched extension/manifest.json, confirm the Firefox build still contains browser_specific_settings.gecko and that no new permission was added without a reason."
+  }
+}
