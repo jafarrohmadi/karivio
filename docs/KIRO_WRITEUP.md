@@ -22,8 +22,9 @@ We have three specs, each in Kiro's requirements → design → tasks flow:
 Compared with vibe coding, the spec gave the agent something to check its work against. For example,
 REQ-4.3 ("upgrade charges the exact difference") became the end-to-end test `TC-PAY-08`, and REQ-1.2 (the
 per-portal daily caps) became the Shield numbers in `domain/entitlements.py`. When code and spec disagreed,
-the agent raised it instead of picking one silently. Our open decision on the Gemini tier caps is listed in
-`code-review-hardening/tasks.md` for that reason.
+the agent raised it instead of picking one silently. One example was the Gemini per-tier caps: steering
+said `UNPAID 5 / STANDAR 30`, while the code had `0 / 10`. The review spec recorded it as an open decision,
+the owner chose the values in code, and steering was updated to match.
 
 ## Steering (`.kiro/steering/`)
 - `product.md`: mission, the five product pillars, the visual identity (`#5B4DFB`, Plus Jakarta Sans and
@@ -35,7 +36,7 @@ the agent raised it instead of picking one silently. Our open decision on the Ge
   release.
 
 What made the biggest difference was writing concrete, checkable numbers into steering, not adjectives.
-"600,000 iterations", "UNPAID 5 / STANDAR 30 …", "0 px overflow at 390 px" and "34 cases" can each be tested.
+"600,000 iterations", "STANDAR 10 / PRO 80 / VIP 150 Gemini calls", "0 px overflow at 390 px" and "34 cases" can each be tested.
 Because steering is loaded into every session, a new chat starts with the same security rules, and the
 agent flags when code drifts from them.
 

@@ -1,7 +1,7 @@
 # Karivio Career OS — Implementation Tasks
 
-- [x] **1. Core FastAPI + PostgreSQL 18 SaaS Architecture**
-  - [x] Modularize backend into 9 domain routers (`auth`, `billing`, `admin`, `profile`, `tracker`, `bot`, `forms_ai`, `pages`, `health`).
+- [x] **1. Core FastAPI + PostgreSQL SaaS Architecture**
+  - [x] Split the backend into HTTP handlers (`handlers/`: `auth`, `billing`, `admin`, `profile`, `cv`, `forms`, `apply_assist`, `interview`, `jobs`, `tracker`, `bot`, `pages`, `health`) over a clean architecture (`domain/`, `application/usecases/`, `infrastructure/`), with Alembic migrations.
   - [x] Implement OWASP security headers, PBKDF2-SHA256 auth, UU PDP Zero-Knowledge Vault, Anti-IDOR, Anti-SSRF, and Anti-Price-Tampering.
 - [x] **2. Multi-Portal Chrome & Firefox MV3 Extension**
   - [x] Build JobStreet, LinkedIn Easy Apply, Glints, and Google Forms autofill + Shadow DOM Floating Widget with Light/Dark theme sync.
@@ -18,3 +18,7 @@
 - [x] **5. Verification & Hackathon Packaging**
   - [x] Pass `make check` (`python -W error` + `node --check`) and full 34-case automated test suite (`make test` — 34/34 PASSED, 0 JS errors, 0px mobile overflow).
   - [x] Configure `/.kiro` specs, steering docs, agent hooks, clean `.gitignore`, and `config.example.json` for public repo release.
+- [x] **6. Hardening review** (see `.kiro/specs/code-review-hardening/`)
+  - [x] Parallel per-feature review by five sub-agents; confirmed bugs fixed with regression tests.
+  - [x] Hypothesis property-based tests for parsers and money/quota rules (found the rupiah-with-cents bug).
+  - [x] Fictional employers in the landing page, dashboard examples, screenshots and demo video.

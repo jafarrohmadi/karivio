@@ -67,7 +67,7 @@ Tujuan: halaman depan lebih cepat dibuka di HP, pesan hero bisa dipahami dalam 5
 
 - [x] **6. Social proof** (6.1 dilewati, tanpa izin Fannia)
   - [ ] 6.1 (Butuh izin) Testimoni Fannia: foto, posisi yang didapat, dan angka hasil. **Dilewati:** tidak ada izin dari Fannia.
-  - [x] 6.2 Ubah label marquee "Pengguna kami melamar ke perusahaan seperti" menjadi label yang tidak terbaca sebagai klaim kemitraan, misalnya "Lowongan dari perusahaan seperti". **Dikerjakan:** "Lowongan dari perusahaan seperti" / "Jobs from companies like", termasuk `aria-label`.
+  - [x] 6.2 Ubah label marquee "Pengguna kami melamar ke perusahaan seperti" menjadi label yang tidak terbaca sebagai klaim kemitraan, misalnya "Lowongan dari perusahaan seperti". **Dikerjakan:** "Lowongan dari perusahaan seperti" / "Jobs from companies like", termasuk `aria-label`. **Diperbarui (3 Des):** marquee kini berisi nama industri, bukan merek perusahaan asli, dengan label "Lowongan dari berbagai industri" / "Jobs across industries" (aturan Kiroween tentang merek dagang pihak ketiga).
 
 - [x] **7. Kebersihan kode dan dokumen**
   - [x] 7.1 Hapus CSS yang tidak terpakai: `.hero-grid`, `.hero-copy`, `.hero-sim-wrap`, `.hero-sim-glow`, dan blok lama yang ditimpa "RESTORED TOP". Verifikasi dengan grep nama class di HTML dan JS sebelum menghapus. **Dikerjakan:** 33 class dan 2 keyframes yang tidak dirujuk HTML maupun JS dihapus per aturan CSS (bukan per baris), ditambah JS simulator lama (`simFeeds`, `switchSimTab`) yang tidak punya pemanggil. Dibuktikan lewat screenshot seluruh halaman (1440 dan 390 px, ID dan EN, animasi dimatikan): identik piksel demi piksel dengan versi sebelum pembersihan setelah label marquee lama dipulihkan.

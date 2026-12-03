@@ -20,7 +20,8 @@
 - [x] **7. Property-based tests** (Hypothesis) — found and fixed the rupiah-cents bug
 - [x] **8. Submission content** — REQ-6.1: fictional employers in templates, screenshots and video
 - [x] **9. Verification** — `make check`, unit, integration, 34/34 end-to-end
+- [x] **9b. Extension autofill order** — rule-based fields are filled before waiting on AI answers (a slow Gemini reply left radio questions empty)
 - [ ] **10. Open decisions for the owner**
-  - [ ] Align Gemini per-tier daily caps with steering (code: UNPAID 0, STANDAR 10; steering: 5, 30)
+  - [x] Align Gemini per-tier daily caps with steering: steering updated to the caps in code (UNPAID 0, TRIAL 0, STANDAR 10, PRO 80, VIP 150)
   - [ ] Enforce daily quota, per-portal caps and the portal trial lock on the server, not only in the extension
   - [ ] One Web Autopilot session per user instead of per process
