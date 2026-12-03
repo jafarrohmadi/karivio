@@ -159,3 +159,10 @@ def test_admin_payment_listing_puts_pending_first(db, make_user):
     ids = [p["invoice_no"] for p in db.payments.list_payments_for_admin(limit=500)]
     assert pending in ids and done in ids
     assert ids.index(pending) < ids.index(done)
+
+
+def test_trial_requires_a_valid_whatsapp_number(db, make_user):
+    user = make_user(tier="UNPAID")
+    res = db.users.activate_user_trial(user, days=7, whatsapp="")
+    assert res["ok"] is False and res["reason"] == "wa_required"
+    assert db.users.get_user_by_id(user)["tier"] == "UNPAID"

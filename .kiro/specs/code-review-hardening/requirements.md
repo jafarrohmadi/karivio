@@ -1,8 +1,16 @@
 # Code Review Hardening — Requirements
 
 Scope: a per-feature review of the whole codebase (3 Dec 2026) and the fixes it produced. Every
-requirement below comes from a bug that was reproduced before it was fixed; the reproduction is now a
-regression test (`tests/unit/test_review_fixes.py`) or a property (`tests/unit/test_properties.py`).
+requirement below comes from a bug that was reproduced before it was fixed. Most are now covered by a
+regression test (`tests/unit/test_review_fixes.py`, `tests/unit/test_hardening_regressions.py`) or a
+property (`tests/unit/test_properties.py`). The ones without an automated test are the extension
+JavaScript (REQ-5.3, 5.4), the dashboard escaping (REQ-5.5), the trial lock race and the login timing
+(REQ-1.2 in part, REQ-1.4), and the streamed upload cap (REQ-3.2). They were checked by hand, and each
+bugfix spec names its gaps.
+
+The money, personal-data and security fixes also have their own bugfix specs, in Kiro's
+Current / Expected / Unchanged format: `bugfix-vault-data-loss`, `bugfix-plan-tier-pricing`,
+`bugfix-hr-sync-parsing`, `bugfix-salary-parser`, `bugfix-untrusted-files` and `bugfix-extension-autopilot`.
 
 ## 1. Billing, Trial and Admin
 - **REQ-1.1**: WHEN a payment is quoted or confirmed, THE SYSTEM SHALL derive the tier from an explicit

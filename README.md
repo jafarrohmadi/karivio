@@ -128,14 +128,16 @@ make test
 Everything in [`.kiro/`](./.kiro) is part of how this project was built. The full write-up is in
 [docs/KIRO_WRITEUP.md](./docs/KIRO_WRITEUP.md).
 
-- **Specs** (`.kiro/specs/`): `karivio-career-os` (EARS requirements → design → tasks for the whole product),
-  `landing-page-ux` (research-first landing rework) and `code-review-hardening` (a parallel per-feature
-  review where every requirement is a reproduced bug with a regression test).
-- **Steering** (`.kiro/steering/`): `product.md` (pillars, brand, bilingual ID/EN, layout targets) and
-  `tech-security.md` (stack plus checkable security rules: PBKDF2 600k, anti-IDOR/SSRF/price tampering,
-  UU PDP vault, Gemini anti-abuse caps, the release gate).
-- **Agent hooks** (`.kiro/hooks/`): a save-time quality and secret guard (`make check`, schema check,
-  secret scan) and an extension hook that rebuilds the Firefox package on every Chrome source change.
+- **Specs** (`.kiro/specs/`, nine): `karivio-career-os` (EARS requirements → design → tasks for the whole
+  product), `landing-page-ux` (research-first landing rework), `code-review-hardening` (a parallel
+  per-feature review) and six `bugfix-*` specs (Current / Expected / Unchanged behaviour for the vault, billing
+  and trial, HR sync, salary parsing, untrusted files and the extension).
+- **Steering** (`.kiro/steering/`, six): `product.md`, `tech-security.md` and `structure.md` always load;
+  `testing.md`, `extension.md` and `frontend.md` load only for the files they apply to.
+- **Agent hooks** (`.kiro/hooks/`, four): a save-time quality and secret guard, unit tests on save, a UI guard
+  (templates, i18n, brand names) and an extension hook that rebuilds the Firefox package on every change.
+- **Skill and custom agent** (`.kiro/skills/`, `.kiro/agents/`): the parallel-review procedure and a read-only
+  reviewer agent.
 - **Sub-agents:** five Kiro sub-agents reviewed five feature areas in parallel. Each finding was
   re-verified before it was fixed.
 - **Property-based tests** (`tests/unit/test_properties.py`, Hypothesis): they found a rupiah-with-cents
@@ -143,7 +145,7 @@ Everything in [`.kiro/`](./.kiro) is part of how this project was built. The ful
 
 ```bash
 make check                                     # strict Python + extension JS syntax
-./venv/bin/python -m pytest -q tests/unit      # 626 tests incl. properties
+./venv/bin/python -m pytest -q tests/unit      # 634 tests incl. properties
 ./venv/bin/python -m pytest -q tests/integration
 KARIVIO_TEST_URL=http://localhost:8000 make test-e2e   # 34-case end-to-end suite with a temporary admin
 ```

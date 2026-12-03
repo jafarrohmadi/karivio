@@ -1,6 +1,6 @@
 # Code Review Hardening — Tasks
 
-- [x] **1. Parallel per-feature review** (5 Kiro sub-agents, read-only, evidence required)
+- [x] **1. Parallel per-feature review** (5 Kiro sub-agents, read-only, evidence required). The procedure is now the skill `.kiro/skills/parallel-feature-review` and the agent `.kiro/agents/reviewer.md`, added afterwards so the review can be repeated.
 - [x] **2. Billing, trial, admin** — REQ-1.1 to 1.5
   - [x] Explicit `PLAN_TIERS`; remove the underpriced "Pro Autopilot" plan
   - [x] WhatsApp required for trial + advisory lock
@@ -19,6 +19,8 @@
   - [x] Dashboard escaping and `jsArg()`; Kanban rollback on server error
 - [x] **7. Property-based tests** (Hypothesis) — found and fixed the rupiah-cents bug
 - [x] **8. Submission content** — REQ-6.1: fictional employers in templates, screenshots and video
+- [x] **8b. Bugfix specs** for vault, billing and trial, HR sync, salary, untrusted files and the extension (`.kiro/specs/bugfix-*`)
+- [x] **8c. Regression tests for the vault, zip bomb, crafted `.xls`/`.xlsx` and the trial WhatsApp rule** (they fail on the pre-fix source)
 - [x] **9. Verification** — `make check`, unit, integration, 34/34 end-to-end
 - [x] **9b. Extension autofill order** — rule-based fields are filled before waiting on AI answers (a slow Gemini reply left radio questions empty)
 - [ ] **10. Open decisions for the owner**

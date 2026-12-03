@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "name": "UI Guard on Save (templates, i18n, brands)",
+  "description": "When a landing, dashboard or auth template or the dashboard English dictionary is saved, runs the template tests, validates the i18n JSON, and scans for real employer brand names that must not appear in demo data or copy.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "templates/**/*.html",
+      "templates/pages/dashboard_i18n_en.json",
+      "static/landing/*"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Run `./venv/bin/python -m pytest -q tests/unit/test_templates.py tests/unit/test_welcome_and_i18n.py`. If templates/pages/dashboard_i18n_en.json changed, confirm it is still valid JSON and that every new Indonesian string in dashboard.html has an English entry. Then grep the edited file for real employer brands (for example Astra, Unilever, Tokopedia, Gojek, Shopee, Traveloka, Telkom, Indofood, Halodoc, Kalbe, Blibli, Ruangguru, Xendit, Mandiri) and replace any hit with a fictional company. Check that every value placed in an inline handler goes through jsArg() and every external string through escapeHtml(). Report what you found and fixed."
+  }
+}

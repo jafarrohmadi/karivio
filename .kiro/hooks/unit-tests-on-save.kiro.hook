@@ -1,0 +1,21 @@
+{
+  "enabled": true,
+  "name": "Unit Tests on Save (rules, use cases, parsers)",
+  "description": "When a pure rule, use case, parser or unit test is saved, runs the fast unit suite (about 3 seconds, no database) so a broken rule is caught immediately, and keeps bug fixes honest by requiring a regression test.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "domain/**/*.py",
+      "application/**/*.py",
+      "services/**/*.py",
+      "core/**/*.py",
+      "schemas/**/*.py",
+      "tests/unit/**/*.py"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Run `./venv/bin/python -m pytest -q tests/unit -x` and report the result. If a test fails, decide whether the code or the expectation is wrong and say why; never weaken or delete a test just to pass. If the edit fixed a bug, confirm a test reproduces that bug and add one if it is missing. If the edited function is pure and parses untrusted text or guards money, quota or stage order, check tests/unit/test_properties.py has a Hypothesis property for it."
+  }
+}
