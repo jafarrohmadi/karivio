@@ -389,7 +389,8 @@
         const data = await res.json();
         if (res.ok && data.status === 'success') {
           const nextParam = sp.get('next') || '';
-          let targetUrl = '/app';
+          // New accounts set up their profile first (PIN + CV upload) on the welcome page.
+          let targetUrl = REG_IS_EN ? '/en/welcome' : '/welcome';
           if (nextParam.startsWith('/') && !nextParam.startsWith('//')) {
             targetUrl = nextParam;
           } else if (['gold', 'platinum'].includes(incomingPlan)) {

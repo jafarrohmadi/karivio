@@ -81,7 +81,12 @@ def _regex_parse_cv(raw_text: str) -> Dict[str, Any]:
 
     # Deteksi Universitas / Institut / Politeknik
     education = []
-    uni_m = re.search(r"((?:Universitas|Institut|Politeknik|Sekolah Tinggi|STIE|Binus|UI|ITB|UGM|ITS|Unpad|Undip)[A-Za-z0-9\s.&'-]{2,55})", raw_text, re.I)
+    # Whole words only, and the short abbreviations case-sensitively: "UI" used to match inside "Built".
+    uni_m = re.search(
+        r"(\b(?:Universitas|Institut|Politeknik|Sekolah Tinggi|STIE|Binus|University|Institute|Polytechnic)\b[A-Za-z0-9 .&'-]{2,55}"
+        r"|(?-i:\b(?:UI|ITB|UGM|ITS|IPB|Unpad|Undip|Unair|UNS)\b)[A-Za-z0-9 .&'-]{0,55})",
+        raw_text, re.I,
+    )
     if uni_m:
         sch = uni_m.group(1).split("\n")[0].strip(" ,.-")
         deg_m = re.search(r"\b(S1|S2|S3|D3|D4|Sarjana|Diploma|Bachelor|Master)\b", raw_text, re.I)

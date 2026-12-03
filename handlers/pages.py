@@ -236,6 +236,33 @@ def serve_home(request: Request, view: Optional[str] = None, lang: str = "id"):
 def serve_home_en(request: Request, view: Optional[str] = None):
     return serve_home(request, view=view, lang="en")
 
+def _serve_welcome(request: Request, lang: str):
+    from core.deps import get_active_vault_key, is_profile_vault_encrypted
+    from core.database import db
+    from core.welcome_page import render_welcome_page
+    user = get_current_user(request)
+    if not user:
+        target = "/en/welcome" if lang == "en" else "/welcome"
+        return RedirectResponse(url=f"{'/en/login' if lang == 'en' else '/login'}?next={target}", status_code=303)
+    vault_enabled = is_profile_vault_encrypted(db.profiles.get_candidate_profile(user["id"]))
+    vault_open = vault_enabled and bool(get_active_vault_key(user, request))
+    return HTMLResponse(
+        content=render_welcome_page(user, lang, vault_enabled, vault_open),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/welcome", response_class=HTMLResponse)
+def serve_welcome(request: Request):
+    """First-run setup after sign-up: vault PIN, then CV upload."""
+    return _serve_welcome(request, "id")
+
+
+@router.get("/en/welcome", response_class=HTMLResponse)
+def serve_welcome_en(request: Request):
+    return _serve_welcome(request, "en")
+
+
 @router.get("/app", response_class=HTMLResponse)
 @router.get("/dashboard", response_class=HTMLResponse)
 def serve_app_view(request: Request):

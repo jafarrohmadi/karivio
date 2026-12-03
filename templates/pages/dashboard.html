@@ -8351,6 +8351,20 @@ ${candPhone} | ${candEmail}`;
       ['90/hari', '90/day'],
     ];
 
+    // Remaining dashboard strings, tooltips and number-carrying messages (templates/pages/dashboard_i18n_en.json)
+    const DASH_I18N_EXTRA = {% include "pages/dashboard_i18n_en.json" %};
+    Object.assign(DASH_I18N_EXACT, DASH_I18N_EXTRA.exact);
+    Object.assign(DASH_I18N_PLACEHOLDERS, DASH_I18N_EXTRA.placeholders);
+    const DASH_I18N_TITLES = DASH_I18N_EXTRA.titles;
+    const DASH_I18N_PATTERNS = DASH_I18N_EXTRA.patterns.map(([re, out]) => [new RegExp(re), out]);
+
+    function translateByPattern(text) {
+      for (const [re, out] of DASH_I18N_PATTERNS) {
+        if (re.test(text)) return text.replace(re, out);
+      }
+      return null;
+    }
+
     const origTextMap = new WeakMap();
     let i18nApplying = false;
     let i18nTimer = null;
@@ -8378,6 +8392,8 @@ ${candPhone} | ${candEmail}`;
       if (DASH_I18N_EXACT[trimmed]) {
         return lead + DASH_I18N_EXACT[trimmed] + trail;
       }
+      const byPattern = translateByPattern(trimmed);
+      if (byPattern !== null) return lead + byPattern + trail;
       // Handle "<N> aktif" badge
       const mAktif = trimmed.match(/^(\d+)\s+aktif$/i);
       if (mAktif) return lead + mAktif[1] + ' active' + trail;
@@ -8444,6 +8460,15 @@ ${candPhone} | ${candEmail}`;
           } else {
             el.setAttribute('placeholder', origPh);
           }
+        });
+
+        // Tooltips
+        document.querySelectorAll('[title]').forEach(el => {
+          if (el.dataset.i18nOrigTitle === undefined) el.dataset.i18nOrigTitle = el.getAttribute('title') || '';
+          const origTitle = el.dataset.i18nOrigTitle;
+          const enTitle = lang === 'en' ? (DASH_I18N_TITLES[origTitle] || translateByPattern(origTitle) || DASH_I18N_EXACT[origTitle]) : null;
+          const target = enTitle || origTitle;
+          if (el.getAttribute('title') !== target) el.setAttribute('title', target);
         });
       } finally {
         i18nApplying = false;

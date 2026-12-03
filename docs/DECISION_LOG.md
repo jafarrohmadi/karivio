@@ -228,3 +228,13 @@ Dokumen ini mencatat seluruh Keputusan Arsitektur & Produk (*Architectural Decis
   7. Hapus akun: pembayaran dianonimkan (`user_id='deleted'`, nama, email, WA, catatan dikosongkan), bukan dihapus. File hasil di `generated_forms/`, varian CV, dan `referred_by` milik orang lain ikut dibersihkan.
   8. `multi_cv` memakai RLock proses dan `fcntl.flock`, tulis atomik.
 - **Konsekuensi:** Deploy: jalankan `make migrate` sebelum restart (kode lama gagal di skema baru karena `ON CONFLICT (job_id)`). Retensi pembayaran anonim perlu dikonfirmasi ke akuntan. Belum ditangani: kolom TIMESTAMP tanpa zona waktu dengan `CURRENT_DATE` (reset kuota harian mengikuti zona waktu DB, UTC = 07:00 WIB), dan `bot_state` global di `core/deps.py` yang dipakai bersama semua pengguna.
+---
+### DL-020: Halaman Perkenalan (`/welcome`) Sesudah Daftar, dan Teks English Dashboard di File Terpisah
+- **Status:** Accepted | **Tanggal:** 2026-12-03
+- **Alternatif dipertimbangkan:** Modal onboarding di dalam dashboard; menulis terjemahan langsung di `dashboard.html`.
+- **Konteks:** Akun baru langsung masuk dashboard yang kosong. Semua fitur (autofill, Excel, PDF ATS) bergantung pada profil, dan import CV butuh PIN brankas lebih dulu. Mode English dashboard masih menampilkan ratusan teks Indonesia.
+- **Keputusan:**
+  1. Sesudah daftar, pengguna diarahkan ke `/welcome` (atau `/en/welcome`): buat PIN, unggah CV (PDF/DOCX), lihat hasil, lalu mulai trial dan buka dashboard. Bisa dilewati. Halaman ini memakai endpoint yang sudah ada (`/api/profile/vault/unlock`, `/api/profile/import-cv`, `/api/billing/activate-trial`).
+  2. Teks English tambahan ada di `templates/pages/dashboard_i18n_en.json` (teks persis, placeholder, tooltip, dan pola regex untuk pesan berisi angka), di-include ke dashboard dan digabung ke kamus lama.
+  3. Ikon ekstensi dan logo popup/sidepanel memakai logo "K" yang sama dengan web.
+- **Konsekuensi:** Paket tanpa Gemini (Unpaid/Trial) membaca CV dengan parser lokal, yang tidak mengenali pengalaman kerja; halaman perkenalan memberi tahu pengguna untuk menambahkannya manual. Isi yang dihasilkan (contoh jawaban interview lokal, label kolom Excel HRD) tetap berbahasa Indonesia karena itu konten, bukan teks antarmuka. Teks ekstensi juga masih Indonesia.
