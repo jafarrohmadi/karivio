@@ -184,14 +184,17 @@ def main():
     st_down, _, _ = http_req("POST", "/api/payments/create", {"plan_name": "Gold"}, token=tok_a)
     rec("B", "TC-PAY-06", "Anti-Downgrade blocks PRO -> Gold (400)", st_down == 400, f"HTTP {st_down}")
 
-    # Upgrade Platinum (99rb) -> VIP (149rb): pay-the-difference = Rp 50.000, plus test Admin Reject & Anti-Spam
+    # VIP is "coming soon" (DL-018): no invoice can be created. An already-confirmed invoice cannot be
+    # rejected or re-confirmed afterwards (DL-019).
     st_upg_v1, d_upg_v1, _ = http_req("POST", "/api/payments/create", {"plan_name": "VIP"}, token=tok_a)
     inv_vip1 = (d_upg_v1.get("order") or {}).get("invoice_no") if isinstance(d_upg_v1, dict) else None
-    amt_upg_v1 = (d_upg_v1.get("order") or {}).get("amount") if isinstance(d_upg_v1, dict) else None
     if inv_vip1:
         CREATED_INVOICES.append(inv_vip1)
-    st_rej, _, _ = http_req("POST", f"/api/admin/payments/{inv_vip1}/reject", {"notes": "QA Reject"}, token=admin_tok)
-    rec("B", "TC-PAY-08b", "Upgrade PRO -> VIP diff Rp 50.000 & Admin Reject", st_upg_v1 == 200 and amt_upg_v1 == 50000 and st_rej == 200, f"diff={amt_upg_v1}, rej={st_rej}")
+    st_rej, _, _ = http_req("POST", f"/api/admin/payments/{inv_plat}/reject", {"notes": "QA Reject"}, token=admin_tok)
+    st_reconf, _, _ = http_req("POST", f"/api/admin/payments/{inv_plat}/confirm", {"notes": "QA Again"}, token=admin_tok)
+    rec("B", "TC-PAY-08b", "VIP not on sale (400) & confirmed invoice cannot be rejected or re-confirmed",
+        st_upg_v1 == 400 and not inv_vip1 and st_rej == 400 and st_reconf == 400,
+        f"vip={st_upg_v1}, reject={st_rej}, reconfirm={st_reconf}")
 
     # =========================================================================
     # SUITE D: REFERRAL & 20% COMMISSION + BONUS QUOTA
@@ -326,7 +329,15 @@ def main():
         page.goto(f"{BASE}/", wait_until="networkidle")
         page.wait_for_timeout(250)
         ov_land = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
-        rec("J", "TC-SEC-06", "Mobile 390px zero horizontal overflow (Landing & App)", ov_app <= 2 and ov_land <= 2, f"app={ov_app}px, landing={ov_land}px")
+        # signed-in pages with their own nav bar
+        ov_more = {}
+        for path in ("/pricing", "/en/pricing", "/welcome"):
+            page.goto(f"{BASE}{path}", wait_until="networkidle")
+            page.wait_for_timeout(200)
+            ov_more[path] = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+        rec("J", "TC-SEC-06", "Mobile 390px zero horizontal overflow (Landing, App, Pricing, Welcome)",
+            ov_app <= 2 and ov_land <= 2 and all(v <= 2 for v in ov_more.values()),
+            f"app={ov_app}px, landing={ov_land}px, " + ", ".join(f"{k}={v}px" for k, v in ov_more.items()))
         rec("J", "TC-SEC-09", "Zero JS console/page errors across full UI sweep", len(js_errs) == 0, str(js_errs[:2]) if js_errs else "0 errors")
         b.close()
 

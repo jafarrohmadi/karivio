@@ -365,15 +365,16 @@
     try {
       const h1 = document.querySelector("h1, [data-automation='job-detail-title'], .job-details-jobs-unified-top-card__job-title");
       const compEl = document.querySelector("[data-automation='advertiser-name'], .job-details-jobs-unified-top-card__company-name, .topcard__org-name-link");
+      // The background routes on `action`; this used to send `type`, so the check never ran.
       const payload = {
-        type: "KARIVIO_CHECK_APPLIED",
+        action: "KARIVIO_CHECK_APPLIED",
+        job_id: jobIdFromUrl() ? `js_${jobIdFromUrl()}` : "",
         url: location.href,
         title: (h1 && h1.textContent || "").trim(),
         company: (compEl && compEl.textContent || "").trim(),
       };
-      return await new Promise((resolve) => {
-        chrome.runtime.sendMessage(payload, (resp) => resolve(resp || { already_applied: false }));
-      });
+      const resp = await sendMsg(payload);
+      return resp || { already_applied: false };
     } catch {
       return { already_applied: false };
     }

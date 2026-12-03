@@ -7606,6 +7606,23 @@ ${candPhone} | ${candEmail}`;
     }
 
     window.addEventListener('resize', () => { if (tourActive) positionTourStep(); });
+    // Escape closes the open dialog (keyboard users could not leave a modal before).
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || tourActive) return;
+      const dialogs = [
+        ['modal-preview-cv', () => closeCvPreviewModal()], ['modal-add-job', () => closeAddJobModal()],
+        ['modal-add-qa', () => closeAddQuestionModal()], ['modal-dashboard-qris', () => closeQrisModal()],
+        ['modal-sync-hr', () => closeSyncHrModal()],
+      ];
+      for (const [id, close] of dialogs) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+          try { close(); } catch (_) { el.classList.add('hidden'); }
+          return;
+        }
+      }
+      if (typeof closeNotifPopover === 'function') closeNotifPopover();
+    });
     document.addEventListener('keydown', (e) => {
       if (!tourActive) return;
       if (e.key === 'Escape') endKarivioTour();

@@ -155,6 +155,9 @@
     @media (max-width: 520px) {
       .nav-actions .btn.ghost { display: none; }
       .nav-in { padding: 0 10px 0 14px; }
+      /* the language switch is repeated in the mobile menu; without it the bar fits 390px */
+      .nav-actions > .lang-switch { display: none; }
+      .nav-actions .btn { padding: 7px 12px; font-size: 0.8rem; }
     }
   </style>
 </head>
