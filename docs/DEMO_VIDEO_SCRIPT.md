@@ -18,7 +18,7 @@ third-party trademark is shown. The candidate "Nadia Putri Rahma" is fictional.
 | 9 | 1:44 | HR Reply & Sync: paste an Indonesian WhatsApp invite → date, time and Meet link detected, Kanban updated, reply drafted. | When HR replies on WhatsApp, just paste the message. Karivio finds the interview date, time, and Google Meet link, moves the job to Interview, and drafts answers to their questions from your profile. |
 | 10 | 1:59 | Kanban board: the synced job now sits in Interview with 15 Dec; then the interview calendar. | Every application lives on one board, from applied to offer, with interviews on a calendar. |
 | 11 | 2:08 | Cover letter (Gemini) for the same job, in English. | With Gemini, you can also write a cover letter for each job, and practice interview questions with the STAR method. |
-| 12 | 2:16 | "Built with Kiro" card: specs, steering, hooks from `.kiro/`; end card with tagline, repo URL, MIT, 629 tests. | We built Karivio with Kiro. Specs turned the idea into requirements, design, and tasks. Steering files carried our security and design rules into every session. And hooks run syntax and secret checks on every save. Karivio. We apply. You interview. |
+| 12 | 2:16 | "Built with Kiro" card: specs, steering, hooks from `.kiro/`; end card with tagline, repo URL, MIT, 644 tests. | We built Karivio with Kiro. Specs turned the idea into requirements, design, and tasks. Steering files carried our security and design rules into every session. And hooks run syntax and secret checks on every save. Karivio. We apply. You interview. |
 
 ## How it was produced
 
