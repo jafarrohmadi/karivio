@@ -1,0 +1,26 @@
+# Code Review Hardening — Tasks
+
+- [x] **1. Parallel per-feature review** (5 Kiro sub-agents, read-only, evidence required)
+- [x] **2. Billing, trial, admin** — REQ-1.1 to 1.5
+  - [x] Explicit `PLAN_TIERS`; remove the underpriced "Pro Autopilot" plan
+  - [x] WhatsApp required for trial + advisory lock
+  - [x] Reset link from `PUBLIC_BASE_URL`; equal-time login; admin tier validation
+- [x] **3. Vault and CV** — REQ-2.1 to 2.5
+  - [x] Wrong-PIN guard, locked-save list preservation, plaintext rejection, PIN trimming
+  - [x] DOCX size cap; AI entry coercion; non-ASCII names; whole-word keyword matching; no invented years
+- [x] **4. Excel filler** — REQ-3.1, 3.2
+  - [x] SST and DIFAT loop guards; merged-range limits; streamed upload cap; GPA, marital, `.xlsm` fixes
+- [x] **5. Tracker and HR sync** — REQ-4.1 to 4.5
+  - [x] `next_status`; whole-name matching; date/time parser rewrite; meeting-domain check
+  - [x] Formula-safe exports in private temp files; `GET /api/seed` removed
+- [x] **6. Shield and extension** — REQ-5.1 to 5.5
+  - [x] `parse_salary_int` (ranges, juta, cents); quota cap within plan
+  - [x] Tri-state auth, fail-closed quota checks, run ids against double start, "sent / skip" buttons
+  - [x] Dashboard escaping and `jsArg()`; Kanban rollback on server error
+- [x] **7. Property-based tests** (Hypothesis) — found and fixed the rupiah-cents bug
+- [x] **8. Submission content** — REQ-6.1: fictional employers in templates, screenshots and video
+- [x] **9. Verification** — `make check`, unit, integration, 34/34 end-to-end
+- [ ] **10. Open decisions for the owner**
+  - [ ] Align Gemini per-tier daily caps with steering (code: UNPAID 0, STANDAR 10; steering: 5, 30)
+  - [ ] Enforce daily quota, per-portal caps and the portal trial lock on the server, not only in the extension
+  - [ ] One Web Autopilot session per user instead of per process

@@ -36,8 +36,9 @@ def test_new_user_ids_are_random_and_not_derived_from_the_clock():
 
 
 def test_invoice_numbers_keep_the_readable_shape_but_have_room_for_a_busy_day():
-    numbers = {generate_invoice_no() for _ in range(20000)}
-    assert len(numbers) == 20000                      # the old 4-digit suffix repeated within about 100 invoices
+    # 2,000 draws from 16^8 values collide with probability ~0.05%; 20,000 collided ~4.6% of runs (flaky).
+    numbers = {generate_invoice_no() for _ in range(2000)}
+    assert len(numbers) == 2000                       # the old 4-digit suffix repeated within about 100 invoices
     assert all(re.fullmatch(r"INV-\d{8}-[0-9A-F]{8}", n) for n in numbers)
 
 

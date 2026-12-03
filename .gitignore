@@ -46,3 +46,4 @@ founder/
 tmp/
 data/cv_variants.lock
 data/*.tmp
+.hypothesis/

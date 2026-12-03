@@ -2,6 +2,14 @@
 
 **Karivio** is an end-to-end AI job search platform, application CRM, and browser-assisted career copilot. It combines a **FastAPI + PostgreSQL** web platform, **Google Gemini AI** drafting & CV tailoring, and a **Chrome / Firefox Browser Extension** that submits applications using the user's own local browser session—without ever storing third-party job portal passwords.
 
+> **Kiroween 2026 · Category: Frankenstein.** One career autopilot stitched from parts that were never meant
+> to fit: a FastAPI SaaS, a Chrome + Firefox MV3 extension, a pure-Python legacy `.xls` (BIFF8) biodata
+> solver, a PDF/DOCX CV parser, a WhatsApp/email HR-message parser, and Gemini with a deterministic local fallback.
+>
+> - **Demo video (2:50):** DEMO_VIDEO_URL
+> - **Live app:** LIVE_APP_URL (judge login details are in the Devpost form)
+> - **How we used Kiro:** [docs/KIRO_WRITEUP.md](./docs/KIRO_WRITEUP.md)
+
 ---
 
 ## Key Features
@@ -115,6 +123,33 @@ make test
 
 ---
 
+## Built with Kiro
+
+Everything in [`.kiro/`](./.kiro) is part of how this project was built. The full write-up is in
+[docs/KIRO_WRITEUP.md](./docs/KIRO_WRITEUP.md).
+
+- **Specs** (`.kiro/specs/`): `karivio-career-os` (EARS requirements → design → tasks for the whole product),
+  `landing-page-ux` (research-first landing rework) and `code-review-hardening` (a parallel per-feature
+  review where every requirement is a reproduced bug with a regression test).
+- **Steering** (`.kiro/steering/`): `product.md` (pillars, brand, bilingual ID/EN, layout targets) and
+  `tech-security.md` (stack plus checkable security rules: PBKDF2 600k, anti-IDOR/SSRF/price tampering,
+  UU PDP vault, Gemini anti-abuse caps, the release gate).
+- **Agent hooks** (`.kiro/hooks/`): a save-time quality and secret guard (`make check`, schema check,
+  secret scan) and an extension hook that rebuilds the Firefox package on every Chrome source change.
+- **Sub-agents:** five Kiro sub-agents reviewed five feature areas in parallel. Each finding was
+  re-verified before it was fixed.
+- **Property-based tests** (`tests/unit/test_properties.py`, Hypothesis): they found a rupiah-with-cents
+  parsing bug (`Rp 8.000.000,00` read as 100× the salary) that the example tests missed.
+
+```bash
+make check                                     # strict Python + extension JS syntax
+./venv/bin/python -m pytest -q tests/unit      # 626 tests incl. properties
+./venv/bin/python -m pytest -q tests/integration
+KARIVIO_TEST_URL=http://localhost:8000 make test-e2e   # 34-case end-to-end suite with a temporary admin
+```
+
+---
+
 ## Documentation
 
 For deeper technical details, see the [`docs/`](./docs) directory:
@@ -122,3 +157,8 @@ For deeper technical details, see the [`docs/`](./docs) directory:
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — System architecture, data model, API contracts & OWASP controls
 - [docs/DESIGN_SYSTEM.md](./docs/DESIGN_SYSTEM.md) — UI/UX design system & layout standards
 - [docs/DECISION_LOG.md](./docs/DECISION_LOG.md) — Architectural Decision Records (ADRs)
+- [docs/KIRO_WRITEUP.md](./docs/KIRO_WRITEUP.md) — How Kiro (specs, steering, hooks, sub-agents, PBT) was used
+
+## License
+
+[MIT](./LICENSE)

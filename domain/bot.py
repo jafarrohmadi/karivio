@@ -29,6 +29,9 @@ def parse_salary_int(raw: Any) -> int:
             return int(round(float(num.replace(",", ".")) * 1_000_000))
         except ValueError:
             return 0
+    # A last group of one or two digits is cents ("8.000.000,00" or "8,000,000.00"), not thousands.
+    # Found by a property-based test: the cents used to be joined on, giving 100x the salary.
+    num = re.sub(r"[.,]\d{1,2}$", "", num)
     digits = re.sub(r"[^0-9]", "", num)
     return int(digits) if digits else 0
 
