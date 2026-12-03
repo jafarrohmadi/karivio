@@ -1732,6 +1732,90 @@ section[id] { scroll-margin-top: 92px; }
 .price-card.price-card-soon { justify-content: flex-start; }
 .price-card.price-card-soon .plan-price-box { border-bottom: 0; }
 .price-card.price-card-soon .btn { margin-top: auto; }
+/* === STATIC SCENIC HORIZON BACKDROP (CRISP, ZERO MOTION, 120FPS) === */
+.hero.hero-c {
+  position: relative;
+  overflow: hidden;
+}
+.hero.hero-c > .wrap {
+  position: relative;
+  z-index: 2;
+}
+.hero-scenery {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+  contain: layout paint style;
+}
+.hero-orb {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+.hero-orb-1 {
+  width: 680px; height: 680px;
+  top: -220px; left: -140px;
+  background: radial-gradient(circle, rgba(91,77,251,0.16) 0%, rgba(167,139,250,0.06) 45%, rgba(255,255,255,0) 70%);
+}
+.hero-orb-2 {
+  width: 640px; height: 640px;
+  top: -160px; right: -150px;
+  background: radial-gradient(circle, rgba(124,58,237,0.13) 0%, rgba(91,77,251,0.05) 45%, rgba(255,255,255,0) 70%);
+}
+.scenery-sky-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+
+/* === STATIC SCENIC BACKDROPS FOR LOWER SECTIONS (ZERO MOTION, 120FPS) === */
+.section-bento,
+.section-pricing {
+  position: relative;
+  overflow: hidden;
+}
+.section-bento > .wrap,
+.section-pricing > .wrap {
+  position: relative;
+  z-index: 2;
+}
+.sec-scenery-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+  contain: layout paint style;
+}
+.sec-scenery-bg svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cta-scenery-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.hero-c .hc-laser {
+  position: absolute; top: 0; left: 0; right: 0; height: 1.5px;
+  background: linear-gradient(90deg, transparent 0%, rgba(91, 77, 251, 0.3) 50%, transparent 100%);
+  animation: hcScan 3s ease-in-out infinite;
+}
+@keyframes hcScan { 0% { top: 0; opacity: 0; } 50% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
 </style>
 </head>
 <body>
@@ -1781,6 +1865,66 @@ section[id] { scroll-margin-top: 92px; }
 
 <!-- HERO SECTION -->
 <section class="hero hero-c">
+<!-- STATIC SCENIC HORIZON BACKDROP -->
+  <div class="hero-scenery" aria-hidden="true" id="heroScenery">
+    <div class="hero-orb hero-orb-1"></div>
+    <div class="hero-orb hero-orb-2"></div>
+    <svg class="scenery-sky-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMax slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="karivioDawnHalo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#5B4DFB" stop-opacity="0.18"/>
+          <stop offset="52%" stop-color="#A78BFA" stop-opacity="0.08"/>
+          <stop offset="100%" stop-color="#F9FAFC" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="ridgeGradBack" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#5B4DFB" stop-opacity="0.10"/>
+          <stop offset="100%" stop-color="#EEF2FF" stop-opacity="0.01"/>
+        </linearGradient>
+        <linearGradient id="ridgeGradMid" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.12"/>
+          <stop offset="100%" stop-color="#F3F2FF" stop-opacity="0.02"/>
+        </linearGradient>
+        <linearGradient id="ridgeGradFront" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#5B4DFB" stop-opacity="0.14"/>
+          <stop offset="72%" stop-color="#F9FAFC" stop-opacity="0.88"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Soft Dawn Halo -->
+      <circle cx="720" cy="220" r="250" fill="url(#karivioDawnHalo)"/>
+      <circle cx="720" cy="220" r="94" fill="#5B4DFB" fill-opacity="0.055"/>
+
+      <!-- Soft Static Clouds -->
+      <path d="M120 142 C136 118 176 114 196 130 C214 118 250 124 260 142 C278 144 286 160 274 168 L116 168 C100 166 102 146 120 142 Z" fill="#FFFFFF" fill-opacity="0.72"/>
+      <g transform="translate(1100, 150)">
+        <path d="M10 36 C28 14 72 12 96 28 C118 12 162 20 174 40 C194 44 198 60 182 66 L12 66 C-6 64 -4 42 10 36 Z" fill="#EEF2FF" fill-opacity="0.78"/>
+      </g>
+      <g transform="translate(960, 80)">
+        <path d="M20 28 C34 12 62 10 78 22 C94 12 124 16 134 30 C148 32 152 44 140 48 L20 48 C6 46 8 30 20 28 Z" fill="#FFFFFF" fill-opacity="0.65"/>
+      </g>
+
+      <!-- Minimalist Horizon Birds -->
+      <g stroke="#5B4DFB" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.38">
+        <path d="M320 106 Q327 98 334 105 Q341 98 348 106"/>
+        <path d="M352 118 Q357 112 362 117 Q367 112 372 118" opacity="0.75"/>
+      </g>
+      <g stroke="#7C3AED" stroke-width="1.3" stroke-linecap="round" fill="none" opacity="0.32">
+        <path d="M1070 142 Q1075 136 1081 142 Q1087 136 1092 142"/>
+      </g>
+
+      <!-- Layered Scenic Mountain Horizons -->
+      <path d="M-80 620 Q180 470 420 545 T940 505 T1520 565 L1520 780 L-80 780 Z" fill="url(#ridgeGradBack)"/>
+      <path d="M-80 665 Q240 520 540 595 T1080 545 T1520 615 L1520 780 L-80 780 Z" fill="url(#ridgeGradMid)"/>
+      <path d="M-80 710 Q320 585 680 645 T1520 640 L1520 780 L-80 780 Z" fill="url(#ridgeGradFront)"/>
+
+      <!-- Subtle Static Light Dots -->
+      <circle cx="230" cy="430" r="2.5" fill="#5B4DFB" fill-opacity="0.24"/>
+      <circle cx="1185" cy="410" r="2.5" fill="#7C3AED" fill-opacity="0.22"/>
+      <circle cx="1290" cy="495" r="2" fill="#5B4DFB" fill-opacity="0.18"/>
+      <circle cx="170" cy="520" r="2" fill="#7C3AED" fill-opacity="0.20"/>
+    </svg>
+  </div>
   <div class="wrap">
     <div class="hc-pill"><span>Runs in your Chrome, not a cloud bot</span></div>
     <h1>We Apply. <span>You Interview.</span></h1>
@@ -1824,6 +1968,7 @@ section[id] { scroll-margin-top: 92px; }
           <div class="hc-count"><b id="sim-count">18</b> / 30 Jobs Sent</div>
         </div>
         <div class="hc-body">
+          <div class="hc-laser"></div>
           <div class="hc-progress"><div class="hc-bar" id="sim-bar" style="width: 60%;"></div></div>
           <div class="hc-rows" id="sim-rows">
                 <div class="hc-row"><span>Finance &amp; Accounting Staff &middot; PT Andalan Karya Sentosa Tbk</span><span class="hc-ok">&check; Sent</span></div>
@@ -1918,7 +2063,7 @@ section[id] { scroll-margin-top: 92px; }
       <article class="screen-card span-12">
         <div class="screen-browser-bar">
           <div class="screen-dots"><span></span><span></span><span></span></div>
-          <span class="screen-url">app.karivio.id/dashboard</span>
+          <span class="screen-url">karivio.crediq.id/app</span>
           <span class="screen-zoom-hint">Click to enlarge</span>
         </div>
         <div class="screen-img-wrap" onclick="openLightbox(this.querySelector('img').src, 'Track Every Application & Interview Stage in One Place')">
@@ -1948,7 +2093,7 @@ section[id] { scroll-margin-top: 92px; }
       <article class="screen-card ">
         <div class="screen-browser-bar">
           <div class="screen-dots"><span></span><span></span><span></span></div>
-          <span class="screen-url">app.karivio.id/excel-filler</span>
+          <span class="screen-url">karivio.crediq.id/app</span>
           <span class="screen-zoom-hint">Click to enlarge</span>
         </div>
         <div class="screen-img-wrap" onclick="openLightbox(this.querySelector('img').src, 'Automated Corporate Excel Form Filler (.xlsx)')">
@@ -1963,7 +2108,7 @@ section[id] { scroll-margin-top: 92px; }
       <article class="screen-card span-12">
         <div class="screen-browser-bar">
           <div class="screen-dots"><span></span><span></span><span></span></div>
-          <span class="screen-url">app.karivio.id/kanban-pipeline</span>
+          <span class="screen-url">karivio.crediq.id/app</span>
           <span class="screen-zoom-hint">Click to enlarge</span>
         </div>
         <div class="screen-img-wrap" onclick="openLightbox(this.querySelector('img').src, 'Kanban Board & 1-Click WhatsApp Follow-Up Templates')">
@@ -1996,6 +2141,32 @@ document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close
 
 <!-- BENTO GRID (ANTI-BAN & FEATURES) -->
 <section class="section-bento" id="features">
+<!-- STATIC SCENIC BACKDROP (FITUR) -->
+  <div class="sec-scenery-bg" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="bentoHalo" cx="50%" cy="18%" r="55%">
+          <stop offset="0%" stop-color="#5B4DFB" stop-opacity="0.09"/>
+          <stop offset="60%" stop-color="#DDD6FE" stop-opacity="0.04"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="bentoWave1" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#5B4DFB" stop-opacity="0.06"/>
+          <stop offset="100%" stop-color="#F3F2FF" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="bentoWave2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.07"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <rect width="1440" height="900" fill="url(#bentoHalo)"/>
+      <path d="M-60 220 Q280 110 640 185 T1500 140 L1500 0 L-60 0 Z" fill="url(#bentoWave1)"/>
+      <path d="M-60 760 Q340 620 760 710 T1500 660 L1500 920 L-60 920 Z" fill="url(#bentoWave2)"/>
+      <circle cx="140" cy="260" r="3" fill="#5B4DFB" fill-opacity="0.18"/>
+      <circle cx="1310" cy="310" r="3" fill="#7C3AED" fill-opacity="0.18"/>
+      <circle cx="1240" cy="640" r="2.5" fill="#5B4DFB" fill-opacity="0.15"/>
+    </svg>
+  </div>
   <div class="wrap">
     <div class="sec-header">
       <span class="sec-eyebrow">Architecture &amp; Safety</span>
@@ -2256,6 +2427,34 @@ document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close
 
 <!-- PRICING SECTION -->
 <section class="section-pricing" id="pricing">
+<!-- STATIC SCENIC BACKDROP (HARGA) -->
+  <div class="sec-scenery-bg" aria-hidden="true">
+    <svg viewBox="0 0 1440 860" preserveAspectRatio="xMidYMax slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="pricingGlow" cx="50%" cy="46%" r="48%">
+          <stop offset="0%" stop-color="#5B4DFB" stop-opacity="0.12"/>
+          <stop offset="55%" stop-color="#A78BFA" stop-opacity="0.05"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="pricingRidge1" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#5B4DFB" stop-opacity="0.08"/>
+          <stop offset="100%" stop-color="#F9FAFC" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="pricingRidge2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.09"/>
+          <stop offset="80%" stop-color="#FFFFFF" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1"/>
+        </linearGradient>
+      </defs>
+      <circle cx="720" cy="380" r="460" fill="url(#pricingGlow)"/>
+      <path d="M-80 650 Q260 510 620 595 T1520 555 L1520 880 L-80 880 Z" fill="url(#pricingRidge1)"/>
+      <path d="M-80 730 Q360 605 740 675 T1520 650 L1520 880 L-80 880 Z" fill="url(#pricingRidge2)"/>
+      <g stroke="#5B4DFB" stroke-width="1.4" stroke-linecap="round" fill="none" opacity="0.24">
+        <path d="M180 180 Q186 173 192 179 Q198 173 204 180"/>
+        <path d="M1230 210 Q1236 203 1242 209 Q1248 203 1254 210"/>
+      </g>
+    </svg>
+  </div>
   <div class="wrap">
     <div class="sec-header">
       <span class="sec-eyebrow">Simple Pricing</span>
@@ -2478,6 +2677,40 @@ document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close
 <section class="section-cta">
   <div class="wrap">
     <div class="cta-box">
+      <!-- STATIC SCENIC HORIZON INSIDE CTA BANNER -->
+      <svg class="cta-scenery-svg" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <radialGradient id="ctaMoonHalo" cx="50%" cy="22%" r="50%">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+            <stop offset="60%" stop-color="#C4B5FD" stop-opacity="0.08"/>
+            <stop offset="100%" stop-color="#5B4DFB" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="ctaRidge1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+          </linearGradient>
+          <linearGradient id="ctaRidge2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.20"/>
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+          </linearGradient>
+        </defs>
+        <circle cx="600" cy="95" r="240" fill="url(#ctaMoonHalo)"/>
+        <g transform="translate(80, 72)" opacity="0.22">
+          <path d="M20 34 C34 16 68 14 88 26 C106 14 140 20 150 36 C166 38 170 50 156 54 L20 54 C6 52 8 36 20 34 Z" fill="#FFFFFF"/>
+        </g>
+        <g transform="translate(940, 88)" opacity="0.18">
+          <path d="M16 28 C28 14 56 12 72 22 C88 12 114 16 124 30 C136 32 140 42 128 46 L16 46 C4 44 6 30 16 28 Z" fill="#FFFFFF"/>
+        </g>
+        <g stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.35">
+          <path d="M260 112 Q266 105 272 111 Q278 105 284 112"/>
+          <path d="M910 128 Q915 122 920 127 Q925 122 930 128"/>
+        </g>
+        <path d="M-40 330 Q220 225 520 285 T1240 245 L1240 430 L-40 430 Z" fill="url(#ctaRidge1)"/>
+        <path d="M-40 370 Q320 275 680 330 T1240 305 L1240 430 L-40 430 Z" fill="url(#ctaRidge2)"/>
+        <circle cx="190" cy="195" r="2.5" fill="#FFFFFF" fill-opacity="0.4"/>
+        <circle cx="1015" cy="185" r="2.5" fill="#FFFFFF" fill-opacity="0.35"/>
+        <circle cx="1060" cy="240" r="2" fill="#FFFFFF" fill-opacity="0.3"/>
+      </svg>
       <h2>Stop Applying One by One.<br>Start Interviewing This Week.</h2>
       <p>Let Karivio fill in your daily application forms, so your time goes into preparing for interviews.</p>
       <a href="/en/register" class="btn btn-primary btn-lg">Get Started Now</a>

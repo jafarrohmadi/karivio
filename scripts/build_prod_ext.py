@@ -5,7 +5,7 @@ Store packages (Chrome Web Store and Firefox Add-ons) pointed at a production do
 The packaging rules live in core/extension_package.py, which /download/extension also uses.
 
 Usage:
-  ./venv/bin/python scripts/build_prod_ext.py --domain https://karivio.id
+  ./venv/bin/python scripts/build_prod_ext.py --domain https://karivio.crediq.id
 """
 import argparse
 import os
@@ -31,5 +31,5 @@ def build_prod(domain: str):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--domain", default=os.environ.get("DOMAIN", "https://karivio.id"))
+    parser.add_argument("--domain", default=os.environ.get("DOMAIN", "https://karivio.crediq.id"))
     build_prod(parser.parse_args().domain)

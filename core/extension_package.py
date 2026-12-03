@@ -44,9 +44,19 @@ def firefox_manifest(chrome_manifest: dict) -> dict:
     m["action"] = action
     m["permissions"] = [p for p in (m.get("permissions") or []) if p != "sidePanel"]
     m["background"] = {"scripts": ["background.js"]}
+    # New add-ons on addons.mozilla.org must declare what personal data they transmit (Firefox built-in
+    # data consent, required since 3 Nov 2025; supported from Firefox 140 / Android 142). Karivio sends
+    # the user's profile and sign-in to its own server, the job pages they apply to, and job text for
+    # the match score. 140 also has MV3 host permissions granted at install.
     m["browser_specific_settings"] = {
-        "gecko": {"id": "".join(["copilot", "@", "karivio.id"]), "strict_min_version": "109.0"},
-        "gecko_android": {"strict_min_version": "120.0"},
+        "gecko": {
+            "id": "".join(["copilot", "@", "karivio.id"]),
+            "strict_min_version": "140.0",
+            "data_collection_permissions": {
+                "required": ["personallyIdentifyingInfo", "authenticationInfo", "browsingActivity", "websiteContent"],
+            },
+        },
+        "gecko_android": {"strict_min_version": "142.0"},
     }
     return m
 

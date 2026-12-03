@@ -184,9 +184,10 @@ def test_landing_hero_has_one_primary_and_one_secondary_cta():
         assert len(re.findall(r'<a href="[^"]*" class="btn btn-(?:primary|ghost)"', hero)) == 2, lang
 
 
-def test_landing_hero_has_no_scenery_backdrop():
+def test_landing_hero_keeps_its_scenery_backdrop():
+    # The owner asked for the hero scenery and orbs back (3 Dec); it is decorative and aria-hidden.
     for lang, html in _landing_pages().items():
-        assert "hero-scenery" not in html and "hero-orb" not in html and "scenery-sky-svg" not in html, lang
+        assert 'class="hero-scenery" aria-hidden="true"' in html and "hero-orb-1" in html and "scenery-sky-svg" in html, lang
 
 
 def test_landing_offers_laptop_hint_and_share_buttons_for_phone_visitors():
@@ -217,9 +218,9 @@ def test_landing_scrollspy_targets_exist_in_the_page():
             assert f'id="{target}"' in html, f"{lang}: nav link #{target} has no section"
 
 
-def test_landing_hero_simulator_has_no_laser_and_keeps_counter_in_sync():
+def test_landing_hero_simulator_keeps_the_scan_animation_and_counter_in_sync():
     for lang, html in _landing_pages().items():
-        assert "hc-laser" not in html and "hcScan" not in html, lang
+        assert '<div class="hc-laser"></div>' in html and "@keyframes hcScan" in html, lang
         assert html.count("sent = HC_PORTALS[") == 2, lang
 
 
@@ -244,7 +245,7 @@ def test_landing_css_classes_that_the_page_toggles_at_runtime_still_exist():
 
 def test_landing_has_no_dead_simulator_code_or_hero_scenery_css():
     for lang, html in _landing_pages().items():
-        for dead in ("simFeeds", "switchSimTab", ".sim-feed", ".hero-grid", ".hero-orb", ".scenery-sky-svg"):
+        for dead in ("simFeeds", "switchSimTab", ".sim-feed", ".hero-grid"):
             assert dead not in html, f"{lang}: {dead}"
 
 
@@ -272,10 +273,10 @@ def test_landing_and_dashboard_show_no_real_employer_brands():
 
 # --- Landing: no decorative backdrops, final CTA goes to sign-up ------------
 
-def test_landing_has_no_decorative_scenery_anywhere():
+def test_landing_section_backdrops_are_decorative_only():
     for lang, html in _landing_pages().items():
-        for dead in ("sec-scenery", "cta-scenery", "hero-scenery", "SCENIC", "bentoHalo", "ctaMoonHalo"):
-            assert dead not in html, f"{lang}: {dead}"
+        assert html.count('class="sec-scenery-bg" aria-hidden="true"') == 2, lang
+        assert 'class="cta-scenery-svg"' in html and 'aria-hidden="true"' in html.split('class="cta-scenery-svg"')[1][:400], lang
 
 
 def test_landing_final_cta_sends_new_visitors_to_register_not_login():

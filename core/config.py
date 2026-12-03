@@ -40,7 +40,7 @@ class Settings:
     host: str = os.environ.get("HOST", "0.0.0.0")
     port: int = int(os.environ.get("PORT", "8000"))
     dev_mode: bool = _as_bool(os.environ.get("DEV_MODE"), default=False)
-    public_base_url: str = os.environ.get("PUBLIC_BASE_URL", "https://karivio.id").strip().rstrip("/")
+    public_base_url: str = os.environ.get("PUBLIC_BASE_URL", "https://karivio.crediq.id").strip().rstrip("/")
     allowed_origins: List[str] = field(default_factory=_parse_origins)
     admin_api_key: str = os.environ.get("ADMIN_API_KEY", "").strip()
     admin_console_path: str = "/" + (os.environ.get("ADMIN_CONSOLE_PATH", "ops-kv-9x4m").strip().lstrip("/") or "ops-kv-9x4m")

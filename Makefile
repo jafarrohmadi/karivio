@@ -46,7 +46,7 @@ ext-firefox:
 	$(PYTHON) scripts/build_firefox_ext.py
 
 ext-prod:
-	$(PYTHON) scripts/build_prod_ext.py --domain $(or $(DOMAIN),https://karivio.id)
+	$(PYTHON) scripts/build_prod_ext.py --domain $(or $(DOMAIN),https://karivio.crediq.id)
 
 docker-up:
 	docker compose up -d --build

@@ -40,7 +40,7 @@ Tujuan: halaman depan lebih cepat dibuka di HP, pesan hero bisa dipahami dalam 5
   - [x] 2.2 Pill di atas judul diganti satu manfaat (bukan daftar portal), atau dihapus. **Dikerjakan:** pill menjadi "Jalan di Chrome Anda, bukan bot cloud" / "Runs in your Chrome, not a cloud bot".
   - [x] 2.3 Gabungkan chip "Mendukung" dan poin trust menjadi satu baris: logo portal + maksimal 2 poin trust. **Dikerjakan:** satu baris `.hc-proof` berisi chip JobStreet, LinkedIn, Glints dan 2 poin trust. Chip "Formulir Excel HRD" dan label "Mendukung:" dihapus dari hero (Excel tetap ada di section fitur).
   - [x] 2.4 CTA: primer "Coba Gratis 7 Hari", sekunder "Lihat cara kerja" (tanpa panah dan angka).
-  - [x] 2.5 Hapus latar pemandangan dan orb (kalau keputusan #2 disetujui), beserta CSS-nya. **Dikerjakan:** hanya di hero. Latar pemandangan di section Fitur, Harga, dan CTA akhir belum diubah.
+  - [x] 2.5 Hapus latar pemandangan dan orb (kalau keputusan #2 disetujui), beserta CSS-nya. **Dikerjakan:** hanya di hero. Latar pemandangan di section Fitur, Harga, dan CTA akhir belum diubah. **Dibatalkan (3 Des):** atas permintaan pemilik, latar pemandangan dan orb di hero, latar section Fitur dan Harga, dan pemandangan di CTA akhir dikembalikan (dekoratif, `aria-hidden`). Halaman tetap < 150 KB dan tanpa overflow di 390 px.
   - Kriteria: di 1440×900, bagian atas mockup simulasi terlihat tanpa scroll. Di 390×844, judul, subjudul, dan CTA terlihat tanpa scroll.
 
 - [x] **3. Alur pengunjung HP**
@@ -57,7 +57,7 @@ Tujuan: halaman depan lebih cepat dibuka di HP, pesan hero bisa dipahami dalam 5
   - [x] 4.1 Counter `sim-count` naik bertahap dan progress bar mengikuti. Baris lowongan baru muncul satu per satu dengan status "Mengisi…" lalu "✓ Terkirim". **Sudah ada sebelumnya:** simulator berjalan sendiri (efek mengetik, status "Mengisi…", counter dan progress bar naik). Tidak ditulis ulang.
   - [x] 4.2 Tab JobStreet, LinkedIn, dan Glints mengganti isi baris dan counter per portal sesuai batas harian per portal. **Dikerjakan:** saat tab berpindah (otomatis atau diklik), isi baris dan counter ikut ke portal itu. Sebelumnya counter bisa melompat kembali ke nilai lama setelah tab diklik. Penyebut "/ 30" tetap sama untuk semua portal.
   - [x] 4.3 Animasi berhenti saat tab browser tidak aktif (`visibilitychange`) dan dimatikan untuk `prefers-reduced-motion`. **Sudah ada sebelumnya:** berhenti saat tab browser tersembunyi atau mockup tidak terlihat, dan nonaktif untuk `prefers-reduced-motion`.
-  - [x] 4.4 Hapus efek laser `hcScan` yang hampir tidak terlihat. **Dikerjakan:** elemen, CSS, dan keyframes laser dihapus.
+  - [x] 4.4 Hapus efek laser `hcScan` yang hampir tidak terlihat. **Dikerjakan:** elemen, CSS, dan keyframes laser dihapus. **Dibatalkan (3 Des):** animasi scan dikembalikan atas permintaan pemilik; tetap mati untuk `prefers-reduced-motion`.
 
 - [x] **5. Navigasi**
   - [x] 5.1 Scrollspy: link nav yang sesuai dengan section aktif diberi warna brand (`IntersectionObserver`, tanpa library). **Dikerjakan:** `IntersectionObserver` pada pita 35–45% tinggi layar. Link aktif berwarna biru dengan garis bawah dan `aria-current`. Dites untuk 4 link di ID dan EN (halaman memakai `scroll-behavior: smooth`, jadi tes perlu menunggu scroll selesai).

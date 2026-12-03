@@ -329,7 +329,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (splitEl && data.portal_daily_caps) {
           const u = data.today_by_portal || {};
           const c = data.portal_daily_caps || {};
-          splitEl.innerHTML = `<span>JS ${u.jobstreet || 0}/${c.jobstreet || 0}</span><span>LI ${u.linkedin || 0}/${c.linkedin || 0}</span><span>GL ${u.glints || 0}/${c.glints || 0}</span>`;
+          // DOM nodes, not innerHTML: addons.mozilla.org review flags innerHTML assignments.
+          splitEl.replaceChildren(...[["JS", "jobstreet"], ["LI", "linkedin"], ["GL", "glints"]].map(([label, key]) => {
+            const span = document.createElement("span");
+            span.textContent = `${label} ${Number(u[key]) || 0}/${Number(c[key]) || 0}`;
+            return span;
+          }));
         }
       }
     } catch (e) {
