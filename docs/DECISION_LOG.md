@@ -238,3 +238,14 @@ Dokumen ini mencatat seluruh Keputusan Arsitektur & Produk (*Architectural Decis
   2. Teks English tambahan ada di `templates/pages/dashboard_i18n_en.json` (teks persis, placeholder, tooltip, dan pola regex untuk pesan berisi angka), di-include ke dashboard dan digabung ke kamus lama.
   3. Ikon ekstensi dan logo popup/sidepanel memakai logo "K" yang sama dengan web.
 - **Konsekuensi:** Paket tanpa Gemini (Unpaid/Trial) membaca CV dengan parser lokal, yang tidak mengenali pengalaman kerja; halaman perkenalan memberi tahu pengguna untuk menambahkannya manual. Isi yang dihasilkan (contoh jawaban interview lokal, label kolom Excel HRD) tetap berbahasa Indonesia karena itu konten, bukan teks antarmuka. Teks ekstensi juga masih Indonesia.
+---
+### DL-021: Ekstensi Masuk Otomatis dari Dashboard, Paket Ekstensi Dibangun per Server, Pendaftar Berbayar Lewat `/welcome`
+- **Status:** Accepted | **Tanggal:** 2026-12-03
+- **Alternatif dipertimbangkan:** `externally_connectable` (tidak didukung Firefox); memakai ulang token cookie dashboard (token dashboard ikut tercabut saat ekstensi logout, dan cookie httponly tidak bisa dibaca skrip).
+- **Konteks:** Setelah memasang ekstensi, pengguna harus login lagi di sidepanel. ZIP di `/download/extension` adalah file buatan `make ext-zip` yang selalu mengarah ke `localhost:8000`, dan di build produksi content script tidak mengenali domain Karivio (`IS_KARIVIO` hanya localhost). Pendaftar yang memilih paket langsung ke halaman pricing tanpa menyiapkan profil.
+- **Keputusan:**
+  1. Saat dashboard terbuka dan ekstensi melaporkan belum masuk (atau masuk dengan akun lain), dashboard memanggil `POST /api/auth/extension-token` (wajib sesi cookie dan header `X-Karivio-Ext-Link: 1`, maks 10 per jam). Tokennya sesi tersendiri untuk ekstensi. Dashboard mengirimnya lewat `postMessage` ke content script di origin yang sama; background memeriksa token itu ke `/api/auth/me` situs pengirim sebelum menyimpannya, dan hanya menerima dari origin aplikasi Karivio.
+  2. `core/extension_package.py` membangun ZIP Chrome/Firefox per origin server: origin lokal ditulis ulang ke origin itu, server publik memakai `PUBLIC_BASE_URL` (bukan header Host) dan izin localhost dibuang. `scripts/build_prod_ext.py` dan `scripts/build_firefox_ext.py` memakai modul yang sama.
+  3. Ekstensi mengenali situs Karivio lewat daftar origin `KARIVIO_APP_ORIGINS` yang ikut ditulis ulang saat build.
+  4. Pendaftaran dengan `?plan=gold|platinum` diarahkan ke `/welcome?plan=...`; tombol terakhir membuka checkout paket itu, tanpa memulai trial.
+- **Konsekuensi:** ID add-on Firefox untuk build produksi kini sama dengan build lokal (`copilot@karivio.id`). Belum masalah karena add-on belum terbit di AMO, tetapi jangan diubah lagi setelah terbit.

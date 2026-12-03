@@ -9,6 +9,7 @@ import urllib.parse
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from application.usecases.auth.account import DeleteAccount, GetReferralSummary, RevokeSessions
+from application.usecases.auth.extension_link import LinkExtension
 from application.usecases.auth.login import Login, LoginCommand
 from application.usecases.auth.password_reset import RequestPasswordReset, ResetPassword
 from application.usecases.auth.register import Register, RegisterCommand
@@ -16,6 +17,7 @@ from core.authz import get_tier_policy, require_user
 from core.config import settings
 from core.container import (
     delete_account_usecase,
+    link_extension_usecase,
     login_usecase,
     referral_summary_usecase,
     register_usecase,
@@ -164,6 +166,27 @@ def api_auth_logout(request: Request, response: Response, usecase: RevokeSession
     usecase.execute([request.cookies.get(SESSION_COOKIE), bearer])
     response.delete_cookie(key=SESSION_COOKIE)
     return {"status": "success", "message": "Sesi berhasil dicabut & brankas data dikunci kembali."}
+
+
+@router.post("/api/auth/extension-token")
+def api_auth_extension_token(request: Request, usecase: LinkExtension = Depends(link_extension_usecase)):
+    """Gives the installed extension its own session, so the user does not sign in again in the side panel.
+
+    Called by the dashboard's own script. The custom header cannot be sent cross-site without a CORS
+    preflight, and only a cookie session (not a Bearer token) may mint a token.
+    """
+    if request.headers.get("X-Karivio-Ext-Link") != "1":
+        raise HTTPException(status_code=400, detail="Permintaan tidak valid.")
+    user = require_user(get_current_user(request))
+    check_endpoint_rate_limit(
+        "extension_link", user["id"], limit=10, window_sec=3600,
+        message="Terlalu sering menghubungkan ekstensi. Coba lagi nanti.",
+    )
+    try:
+        token = usecase.execute(user, via_cookie=bool(request.cookies.get(SESSION_COOKIE)))
+    except DomainError as exc:
+        raise http_error(exc)
+    return {"status": "success", "token": token, "email": user["email"]}
 
 
 @router.post("/api/auth/forgot-password")

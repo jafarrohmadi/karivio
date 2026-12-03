@@ -329,7 +329,40 @@ async function startAutopilot(searchTabId, platformHint) {
 }
 
 const LOGIN_URL_RE = /login\.seek\.com|auth\.seek\.com|\/oauth\/login|\/login(\?|$|\/)|\/sign-?in(\?|$|\/)|linkedin\.com\/(uas\/login|checkpoint)|glints\.com\/id\/login/i;
-const KARIVIO_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1):8000\//i;
+// The Karivio web app. scripts/build_prod_ext.py rewrites these origins to the production domain.
+const KARIVIO_APP_ORIGINS = ["http://127.0.0.1:8000", "http://localhost:8000"];
+const KARIVIO_ORIGIN_RE = { test: (url) => KARIVIO_APP_ORIGINS.some((o) => String(url || "").startsWith(o + "/")) };
+
+function karivioOriginOf(sender) {
+  try {
+    const origin = sender && (sender.origin || (sender.url && new URL(sender.url).origin));
+    return KARIVIO_APP_ORIGINS.includes(origin) ? origin : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function linkStatus() {
+  const { karivio_token } = await store.get(["karivio_token"]);
+  if (!karivio_token) return { status: "ok", email: null };
+  try {
+    const me = await apiFetch("/api/auth/me");
+    return { status: "ok", email: me && me.authenticated && me.user ? me.user.email : null };
+  } catch (e) {
+    return { status: "ok", email: null };
+  }
+}
+
+async function linkToken(token, origin) {
+  // Accept the token only if the Karivio site that sent it says it is valid.
+  const res = await fetch(`${origin}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` }, credentials: "omit" });
+  const me = res.ok ? await res.json() : null;
+  if (!me || !me.authenticated || !me.user) return { status: "error", error: "invalid token" };
+  await store.set({ karivio_token: token, karivio_api_url: origin });
+  activeBackendUrl = origin;
+  broadcast({ action: "KARIVIO_LINKED", email: me.user.email });
+  return { status: "ok", email: me.user.email };
+}
 
 function isPortalLoginUrl(url) {
   return LOGIN_URL_RE.test(String(url || ""));
@@ -805,6 +838,16 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
         sendResponse({ status: "ok" });
       });
       return true;
+    case "KARIVIO_LINK_STATUS":
+      if (!karivioOriginOf(sender)) { sendResponse({ status: "error", email: null }); return true; }
+      reply(linkStatus());
+      return true;
+    case "KARIVIO_LINK_TOKEN": {
+      const origin = karivioOriginOf(sender);
+      if (!origin || typeof req.token !== "string") { sendResponse({ status: "error" }); return true; }
+      reply(linkToken(req.token, origin));
+      return true;
+    }
     case "KARIVIO_SITE_LOGOUT":
       forceLogout(req.reason || "Anda keluar dari situs Karivio. Autopilot dihentikan & ekstensi ikut logout.")
         .then(() => sendResponse({ status: "ok" }));

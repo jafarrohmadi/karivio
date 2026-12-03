@@ -394,7 +394,8 @@
           if (nextParam.startsWith('/') && !nextParam.startsWith('//')) {
             targetUrl = nextParam;
           } else if (['gold', 'platinum'].includes(incomingPlan)) {
-            targetUrl = (REG_IS_EN ? '/en/pricing?plan=' : '/pricing?plan=') + encodeURIComponent(incomingPlan);
+            // Profile first, then the checkout for the plan they picked.
+            targetUrl += '?plan=' + encodeURIComponent(incomingPlan);
           }
           window.location.href = targetUrl;
         } else {

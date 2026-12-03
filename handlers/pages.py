@@ -5,17 +5,14 @@ Server-rendered HTML pages (Landing ID/EN, Dashboard, Auth, Pricing, Legal, Blog
 SEO endpoints (/sitemap.xml, /robots.txt), and Chrome Extension ZIP download.
 """
 
-import json
-import os
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from core.config import settings
 from application.usecases.auth.account import RevokeSessions
 from core.container import revoke_sessions_usecase
-from core.database import BASE_DIR
 from core.deps import _maybe_reload, get_current_user, unlocked_vault_keys
 
 router = APIRouter(tags=["pages"])
@@ -178,44 +175,46 @@ Sitemap: {base}/sitemap.xml
 """
     return PlainTextResponse(content=robots)
 
+def extension_origin_for(request: Request) -> str:
+    """The server the downloaded extension should talk to.
+
+    A local request (localhost / 127.0.0.1) gets its own origin, so a dev server on any port works.
+    Anything else gets PUBLIC_BASE_URL, never the request's Host header, so a forged Host cannot make
+    the package call another server.
+    """
+    host = (request.url.hostname or "").lower()
+    if host in ("localhost", "127.0.0.1"):
+        port = request.url.port
+        return f"{request.url.scheme}://{host}" + (f":{port}" if port else "")
+    return settings.public_base_url
+
+
+def _extension_zip_response(request: Request, target: str, label: str) -> Response:
+    from core.extension_package import build_zip, extension_version
+    try:
+        data = build_zip(extension_origin_for(request), target)
+    except Exception:
+        raise HTTPException(status_code=404, detail="File ekstensi belum tersedia.")
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="karivio-extension{label}-v{extension_version()}.zip"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 @router.get("/download/karivio-extension.zip")
 @router.get("/download/extension")
-def serve_extension_download():
-    zip_path = os.path.join(BASE_DIR, "karivio-extension-v2.0.0.zip")
-    if not os.path.exists(zip_path):
-        raise HTTPException(status_code=404, detail="File ekstensi belum tersedia.")
-    ver = "2.3.0"
-    manifest_path = os.path.join(BASE_DIR, "extension", "manifest.json")
-    try:
-        with open(manifest_path, "r", encoding="utf-8") as mf:
-            ver = json.load(mf).get("version", ver)
-    except Exception:
-        pass
-    return FileResponse(
-        zip_path,
-        media_type="application/zip",
-        filename=f"karivio-extension-v{ver}.zip"
-    )
+def serve_extension_download(request: Request):
+    return _extension_zip_response(request, "chrome", "")
 
 
 @router.get("/download/karivio-extension-firefox.zip")
 @router.get("/download/extension-firefox")
-def serve_firefox_extension_download():
-    zip_path = os.path.join(BASE_DIR, "karivio-extension-firefox.zip")
-    if not os.path.exists(zip_path):
-        raise HTTPException(status_code=404, detail="File ekstensi Firefox belum tersedia.")
-    ver = "2.4.0"
-    manifest_path = os.path.join(BASE_DIR, "extension", "manifest.json")
-    try:
-        with open(manifest_path, "r", encoding="utf-8") as mf:
-            ver = json.load(mf).get("version", ver)
-    except Exception:
-        pass
-    return FileResponse(
-        zip_path,
-        media_type="application/zip",
-        filename=f"karivio-extension-firefox-v{ver}.zip"
-    )
+def serve_firefox_extension_download(request: Request):
+    return _extension_zip_response(request, "firefox", "-firefox")
 
 @router.get("/", response_class=HTMLResponse)
 def serve_home(request: Request, view: Optional[str] = None, lang: str = "id"):
@@ -247,7 +246,7 @@ def _serve_welcome(request: Request, lang: str):
     vault_enabled = is_profile_vault_encrypted(db.profiles.get_candidate_profile(user["id"]))
     vault_open = vault_enabled and bool(get_active_vault_key(user, request))
     return HTMLResponse(
-        content=render_welcome_page(user, lang, vault_enabled, vault_open),
+        content=render_welcome_page(user, lang, vault_enabled, vault_open, request.query_params.get("plan", "")),
         headers={"Cache-Control": "no-store"},
     )
 

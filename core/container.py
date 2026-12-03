@@ -10,6 +10,7 @@ from application.usecases.auth.login import Login
 from application.usecases.auth.onboarding import OnboardNewAccount
 from application.usecases.auth.password_reset import RequestPasswordReset, ResetPassword
 from application.usecases.auth.register import Register
+from application.usecases.auth.extension_link import LinkExtension
 from application.usecases.auth.session_issuer import SessionIssuer
 from application.usecases.billing.activate_trial import ActivateTrial
 from application.usecases.billing.create_payment_order import CreatePaymentOrder
@@ -164,6 +165,11 @@ def login_usecase() -> Login:
 def register_usecase() -> Register:
     onboarding = OnboardNewAccount(CandidateProfileInitializer(), SqlStarterAnswers(db.qa), SqlReferralRepository(db.referrals))
     return Register(SqlUserRepository(db.users), Pbkdf2PasswordHasher(), onboarding, _session_issuer(), SqlActivityLog(db.activity))
+
+
+def link_extension_usecase() -> LinkExtension:
+    activity = SqlActivityLog(db.activity)
+    return LinkExtension(_session_issuer(), lambda uid, msg: activity.record("extension", "EXTENSION_LINKED", msg, user_id=uid))
 
 
 def revoke_sessions_usecase() -> RevokeSessions:

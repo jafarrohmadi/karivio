@@ -37,8 +37,8 @@
     </div>
     <div class="flex items-center gap-2.5">
       <div class="inline-flex items-center bg-white border border-[#E5E7EB] rounded-full p-0.5 text-[11px] font-extrabold">
-        <a href="/welcome" class="px-2.5 py-1 rounded-full {{ 'text-[#6B7280] hover:text-[#111827]' if is_en else 'bg-[#5B4DFB] text-white' }}">ID</a>
-        <a href="/en/welcome" class="px-2.5 py-1 rounded-full {{ 'bg-[#5B4DFB] text-white' if is_en else 'text-[#6B7280] hover:text-[#111827]' }}">EN</a>
+        <a href="/welcome{{ plan_qs }}" class="px-2.5 py-1 rounded-full {{ 'text-[#6B7280] hover:text-[#111827]' if is_en else 'bg-[#5B4DFB] text-white' }}">ID</a>
+        <a href="/en/welcome{{ plan_qs }}" class="px-2.5 py-1 rounded-full {{ 'bg-[#5B4DFB] text-white' if is_en else 'text-[#6B7280] hover:text-[#111827]' }}">EN</a>
       </div>
       <a href="{{ app_url }}" id="welcome-skip-top" class="text-xs font-bold text-[#4B5563] hover:text-[#5B4DFB] px-3 py-1.5 rounded-full bg-white border border-[#E5E7EB] whitespace-nowrap">{{ 'Skip for now' if is_en else 'Lewati dulu' }}</a>
     </div>
@@ -130,7 +130,7 @@
           <i data-lucide="file-down" class="w-4 h-4 text-[#5B4DFB]"></i> {{ 'Download ATS CV (PDF)' if is_en else 'Unduh CV ATS (PDF)' }}
         </a>
         <button id="btn-finish" type="button" class="px-5 py-2.5 rounded-xl bg-[#5B4DFB] hover:bg-[#4A3CE8] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2">
-          {{ ('Start 7-day free trial & open dashboard' if is_en else 'Mulai trial 7 hari & buka dashboard') if offer_trial else ('Open my dashboard' if is_en else 'Buka dashboard saya') }}
+          {% if finish_label %}{{ finish_label }}{% elif offer_trial %}{{ 'Start 7-day free trial & open dashboard' if is_en else 'Mulai trial 7 hari & buka dashboard' }}{% else %}{{ 'Open my dashboard' if is_en else 'Buka dashboard saya' }}{% endif %}
           <i data-lucide="arrow-right" class="w-4 h-4"></i>
         </button>
       </div>
@@ -147,6 +147,7 @@
     const NEEDS_CONFIRM = {{ 'false' if vault_enabled else 'true' }};
     const OFFER_TRIAL = {{ 'true' if offer_trial else 'false' }};
     const APP_URL = {{ app_url | tojson }};
+    const FINISH_URL = {{ finish_url | tojson }} || APP_URL;
     const T = (id, en) => (IS_EN ? en : id);
     try { localStorage.setItem('karivio_lang', IS_EN ? 'en' : 'id'); } catch (_) {}
 
@@ -234,7 +235,7 @@
         // A refused trial (e.g. the WhatsApp number already had one) still opens the dashboard.
         try { await fetch('/api/billing/activate-trial', { method: 'POST', credentials: 'same-origin' }); } catch (_) {}
       }
-      window.location.href = APP_URL;
+      window.location.href = FINISH_URL;
     });
   </script>
 </body>

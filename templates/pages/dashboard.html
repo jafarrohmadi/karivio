@@ -7640,9 +7640,29 @@ ${candPhone} | ${candEmail}`;
       badge.className = 'text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1.5';
       badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Ekstensi v${version || '2.3.0'} Terhubung`;
     }
+    // Sign the extension in with this account so the user does not log in again in the side panel.
+    const KARIVIO_USER_EMAIL = {{ (user_email or '') | lower | tojson }};
+    let extLinkRequested = false;
+    async function linkExtensionToAccount(linkedEmail) {
+      if (extLinkRequested || !KARIVIO_USER_EMAIL) return;
+      if (String(linkedEmail || '').toLowerCase() === KARIVIO_USER_EMAIL) return;
+      extLinkRequested = true;
+      try {
+        const res = await fetch('/api/auth/extension-token', {
+          method: 'POST', credentials: 'same-origin', headers: { 'X-Karivio-Ext-Link': '1' },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.token) window.postMessage({ type: 'KARIVIO_EXT_TOKEN', token: data.token }, window.location.origin);
+      } catch (_) {}
+    }
     window.addEventListener('message', (ev) => {
-      if (ev.source === window && ev.data && ev.data.type === 'KARIVIO_EXT_PONG') {
+      if (ev.source !== window || ev.origin !== window.location.origin || !ev.data) return;
+      if (ev.data.type === 'KARIVIO_EXT_PONG') {
         markExtensionConnected(ev.data.version);
+        if ('linkedEmail' in ev.data) linkExtensionToAccount(ev.data.linkedEmail);
+      } else if (ev.data.type === 'KARIVIO_EXT_LINKED' && ev.data.ok && typeof showToast === 'function') {
+        showToast(window.KARIVIO_LANG === 'en' ? 'Extension signed in to your account.' : 'Ekstensi sudah masuk ke akun Anda.');
       }
     });
     if (document.documentElement.dataset.karivioExtVersion) {

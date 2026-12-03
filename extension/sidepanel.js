@@ -509,6 +509,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (msg.action === "AUTOPILOT_STOPPED") {
         setRunningUI(false, msg.reason || "Autopilot selesai.");
       }
+      if (msg.action === "KARIVIO_LINKED") {
+        // Signed in from the dashboard: reload so the panel opens on the account.
+        location.reload();
+      }
       if (msg.action === "SESSION_PROGRESS") {
         updateSessionProgress(msg.applied, msg.max);
       }

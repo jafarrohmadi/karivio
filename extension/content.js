@@ -10,7 +10,9 @@
   const IS_JOBSTREET = HOST.includes("jobstreet");
   const IS_LINKEDIN = HOST.includes("linkedin");
   const IS_GLINTS = HOST.includes("glints");
-  const IS_KARIVIO = HOST === "localhost" || HOST === "127.0.0.1";
+  // The Karivio web app. scripts/build_prod_ext.py rewrites these origins to the production domain.
+  const KARIVIO_APP_ORIGINS = ["http://localhost:8000", "http://127.0.0.1:8000"];
+  const IS_KARIVIO = KARIVIO_APP_ORIGINS.includes(location.origin) || HOST === "localhost" || HOST === "127.0.0.1";
 
   const hasChrome = () => typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -2121,10 +2123,20 @@
       // Beritahu web dashboard Karivio bahwa ekstensi terpasang & aktif
       const extVersion = (hasChrome() && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : "2.3.0";
       document.documentElement.dataset.karivioExtVersion = extVersion;
-      window.postMessage({ type: "KARIVIO_EXT_PONG", version: extVersion }, window.location.origin);
-      window.addEventListener("message", (ev) => {
-        if (ev.source === window && ev.data && ev.data.type === "KARIVIO_EXT_PING") {
-          window.postMessage({ type: "KARIVIO_EXT_PONG", version: extVersion }, window.location.origin);
+      // The PONG also says which account the extension is signed in to, so the dashboard can link it.
+      const pong = async () => {
+        const st = await sendMsg({ action: "KARIVIO_LINK_STATUS" });
+        window.postMessage({ type: "KARIVIO_EXT_PONG", version: extVersion, linkedEmail: (st && st.email) || null }, window.location.origin);
+      };
+      pong();
+      window.addEventListener("message", async (ev) => {
+        if (ev.source !== window || ev.origin !== window.location.origin || !ev.data) return;
+        if (ev.data.type === "KARIVIO_EXT_PING") {
+          pong();
+        } else if (ev.data.type === "KARIVIO_EXT_TOKEN" && typeof ev.data.token === "string" && ev.data.token.length >= 20) {
+          // Background checks the token against this site before storing it.
+          const res = await sendMsg({ action: "KARIVIO_LINK_TOKEN", token: ev.data.token });
+          window.postMessage({ type: "KARIVIO_EXT_LINKED", ok: !!(res && res.status === "ok"), email: (res && res.email) || null }, window.location.origin);
         }
       });
 

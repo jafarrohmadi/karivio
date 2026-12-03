@@ -208,6 +208,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         showAuth();
         showToast(msg.reason || "Anda telah logout dari Karivio.", false);
       }
+      if (msg.action === "KARIVIO_LINKED") {
+        location.reload();
+      }
     });
   }
 
