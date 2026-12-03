@@ -568,6 +568,7 @@
     let filled = 0;
     const unanswered = [];
     const evaluations = [];
+    const deferredAi = [];
     const recordEval = (fieldType, question, answer, source, ok) => {
       evaluations.push({ fieldType, question: (question || "").slice(0, 90), answer: answer || "(kosong)", source, ok });
     };
@@ -610,8 +611,9 @@
       else if (/jurusan|major|field of study|program studi/.test(q)) val = f.major;
       else if (isTextarea && /cover letter|surat lamaran|ringkasan|summary|tentang (anda|kamu|diri)|about you|motivasi|motivation/.test(q)) val = f.summary;
       else if (q.length > 10 && !/kendaraan|motor|mobil|tahun kendaraan|sim\b|ayah|ibu/.test(q)) {
-        val = await askAiDraft(q);
-        src = "ai_or_qabank";
+        // Answered by AI after every rule-based field: a slow Gemini reply must not hold up the rest.
+        deferredAi.push({ el, q, isTextarea });
+        continue;
       }
 
       if (val) {
@@ -845,6 +847,19 @@
       if (pickedAny) btn.dataset.karivioFilled = "1";
     }
 
+    // A2. Free-text questions that need the Q&A Bank / AI, now that every rule-based field is filled
+    for (const { el, q, isTextarea } of deferredAi) {
+      if (!el.isConnected || (el.value && el.value.trim())) continue;
+      const val = await askAiDraft(q);
+      if (val) {
+        setNativeValue(el, val);
+        filled++;
+        recordEval(isTextarea ? "textarea" : "text", q, val, "ai_or_qabank", true);
+      } else if (el.required || el.getAttribute("aria-required") === "true") {
+        unanswered.push(q);
+        recordEval(isTextarea ? "textarea" : "text", q, null, "unmatched", false);
+      }
+    }
     // F. Auto-Upload CV PDF pada <input type="file"> (khusus CV/Resume, bukan foto/KTP)
     const fileInputs = Array.from(root.querySelectorAll("input[type='file']")).filter((el) => {
       if (!el || el.disabled || (el.files && el.files.length > 0)) return false;
