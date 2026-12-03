@@ -282,6 +282,9 @@ def analyze_and_tailor_cv(
         after_score = max(before_score + 6, min(98, int(round(48 + boosted_ratio * 50))))
     else:
         after_score = min(95, before_score + 10)
+    # A score is a percentage: a CV that already starts at the top (96) used to come out at 102%.
+    after_score = min(99, after_score)
+    before_score = min(before_score, after_score - 1)
 
     tailored_obj = {
         "job_title": target_role,

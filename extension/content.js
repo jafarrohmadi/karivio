@@ -136,14 +136,17 @@
     if (!clean(parts.join(""))) {
       const ownKey = t === "radio" || t === "checkbox" ? `g:${el.name || el.id}` : null;
       let node = el.parentElement;
+      let outer = "";
       for (let i = 0; i < 6 && node && node !== document.body; i++) {
         const keys = controlKeys(node);
         if (keys.size > 1 || (ownKey && !keys.has(ownKey) && keys.size > 0)) break;
         const txt = clean(node.innerText);
-        if (txt) parts.push(txt);
+        if (txt) outer = txt;  // each parent's text already contains its children's text
         node = node.parentElement;
         if (txt.length > 15) break;
       }
+      // Pushing every level produced "yes yes no are you willing ...": the option labels came first.
+      if (outer) parts.push(outer);
     }
     if (el.placeholder) parts.push(el.placeholder);
     return clean(parts.join(" ")).slice(0, 400).toLowerCase();
