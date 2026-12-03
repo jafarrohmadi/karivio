@@ -1,5 +1,8 @@
 # Karivio Career OS — Implementation Tasks
 
+Status: all tasks done. The product was built by conversation in the Kiro IDE (vibe coding); this list records
+what was built, and the steering and tests keep it consistent.
+
 - [x] **1. Core FastAPI + PostgreSQL SaaS Architecture**
   - [x] Split the backend into HTTP handlers (`handlers/`: `auth`, `billing`, `admin`, `profile`, `cv`, `forms`, `apply_assist`, `interview`, `jobs`, `tracker`, `bot`, `pages`, `health`) over a clean architecture (`domain/`, `application/usecases/`, `infrastructure/`), with Alembic migrations.
   - [x] Implement OWASP security headers, PBKDF2-SHA256 auth, UU PDP Zero-Knowledge Vault, Anti-IDOR, Anti-SSRF, and Anti-Price-Tampering.

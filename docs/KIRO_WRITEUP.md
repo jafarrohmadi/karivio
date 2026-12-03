@@ -1,130 +1,105 @@
-# How We Used Kiro to Build Karivio
+# How I Used Kiro to Build Karivio
 
-Karivio is a Frankenstein-category entry: one career autopilot stitched from parts that were never meant
-to fit together. A FastAPI + PostgreSQL SaaS, a Manifest V3 extension for Chrome and Firefox, a pure-Python
+Karivio is a Frankenstein-category entry: one career autopilot stitched from parts that were never meant to
+fit together. A FastAPI + PostgreSQL SaaS, a Manifest V3 extension for Chrome and Firefox, a pure-Python
 BIFF8 `.xls` reader and patcher for legacy HR biodata sheets, a PDF/DOCX CV parser, a WhatsApp/email HR
-message parser, and Google Gemini with a local deterministic fallback. Kiro let a very small team keep all of
-these consistent. This file shows how, with pointers into the repo.
+message parser, and Google Gemini with a local deterministic fallback.
+
+**Short version:** I built all of it by vibe coding in the Kiro IDE. I did not write feature specs first.
+Kiro's steering and hooks kept the fast, conversational build inside guardrails. Once the product worked, I
+used Kiro's sub-agents, bugfix specs and property-based tests to find and lock down what vibe coding had
+missed. That second half is where most of the `.kiro/` folder comes from, and I say so below.
 
 ## Kiro app
-We built Karivio in the **Kiro IDE**. Everything below (specs, steering, hooks, sub-agents) was used from
-the IDE.
+Kiro IDE.
 
-## Spec-driven development (`.kiro/specs/`)
-We have nine specs. Three are feature specs in Kiro's requirements → design → tasks flow, and six are bugfix specs
-(`bugfix.md` with Current / Expected / Unchanged behaviour, then `design.md` and `tasks.md`):
+## How the build went (vibe coding)
+- I described what I wanted in chat, ran the result, and told Kiro what was wrong. I repeated that until it worked.
+- The repo has about 50 commits. The first one (26 Nov) already holds the base platform: 62 files, about 36,000
+  lines. The rest are iterations on 2 to 4 Dec: moving each feature into clean-architecture use cases, Alembic
+  migrations, Jinja templates, the landing rework, the welcome flow, the Gold and Platinum plans, and many fixes.
+- The safety net was tests and checks, not specs: `make check` (strict Python compile plus `node --check`) and a
+  34-case end-to-end suite with Playwright at desktop 1440 px and mobile 390 px.
+- Steering carried the rules that must hold in every session, so a new chat did not forget them
+  (`product.md`, `tech-security.md`: no secrets in code, PBKDF2 600,000 iterations, anti-IDOR/SSRF/price
+  tampering, the UU PDP vault, the Gemini anti-abuse caps, the release gate).
+- Two hooks were set up before the review (tracked in git on 3 Dec): a quality and secret guard (`make check`, the
+  schema check, a scan for hardcoded keys) and an extension hook that rebuilds the Firefox package whenever the
+  Chrome source changes.
 
-| Spec | What it drove |
-|---|---|
-| `karivio-career-os/` | The product itself. Requirements in EARS form (`WHEN … THE SYSTEM SHALL …`) for the Autopilot and Karivio Shield caps, CV import + ATS PDF, HR chat sync, the anti-abuse trial and billing. The design has the architecture diagram, and the task list was implemented and ticked off. |
-| `landing-page-ux/` | A landing-page rework. Research comes first (mobile share, page weight from base64 screenshots, competitor positioning), then the decisions to confirm, then tasks. |
-| `code-review-hardening/` | A whole-codebase review. Every requirement is a bug that was reproduced first. Most have a regression test or a property, and the spec lists the few that do not. |
-| `bugfix-vault-data-loss/` | A wrong PIN re-keyed and destroyed the encrypted vault, and locked saves wiped education and experience. |
-| `bugfix-plan-tier-pricing/` | A plan name containing "pro" sold Platinum for the Gold price; the trial skipped its WhatsApp lock. |
-| `bugfix-hr-sync-parsing/` | HR messages moved cards backwards and misread dates, times, zones and meeting links. |
-| `bugfix-salary-parser/` | `Rp 8.000.000,00` read as 100 times the salary (found by a property test). |
-| `bugfix-untrusted-files/` | A zip bomb, crafted `.xls` files that looped forever and a merged-range bomb. The tests fail on the pre-fix code. |
-| `bugfix-extension-autopilot/` | A 404 on the AI endpoint, Copilot jobs recorded as skipped, and logout on a transient server error. |
+## What vibe coding cost
+It was fast, and the product worked end to end. It also left bugs that only a systematic review found. I split
+about 47,000 lines of first-party code into five feature areas and gave each to its own Kiro sub-agent, in
+parallel, with a clean context and a read-only brief: "find real bugs, prove each with `file:line` evidence or a
+snippet, no style nits". The main agent re-verified every claim before changing code. Real findings:
 
-The bugfix specs were written after the fixes, from the reproduced defect, not before. The tests they name are the
-proof. Each spec lists what is not covered by an automated test.
-
-Compared with vibe coding, the spec gave the agent something to check its work against. For example,
-REQ-4.3 ("upgrade charges the exact difference") became the end-to-end test `TC-PAY-08`, and REQ-1.2 (the
-per-portal daily caps) became the Shield numbers in `domain/entitlements.py`. When code and spec disagreed,
-the agent raised it instead of picking one silently. One example was the Gemini per-tier caps: steering
-said `UNPAID 5 / STANDAR 30`, while the code had `0 / 10`. The review spec recorded it as an open decision,
-the owner chose the values in code, and steering was updated to match.
-
-## Steering (`.kiro/steering/`)
-Six files. Three are always loaded (`product.md`, `tech-security.md`, `structure.md`). The other three load only for
-the files they apply to (`fileMatch`), so a session that edits the extension gets the extension rules and nothing
-else:
-
-- `structure.md` (always): the clean-architecture layers, the dependency rule (checked against the code), and the
-  order for adding a feature.
-- `testing.md` (`tests/**`): the test layers, how to fix a bug (failing test first, a child process with a timeout
-  for hangs, a property for pure parsers), and what never to do.
-- `extension.md` (`extension/**`): MV3 and Firefox rules, tri-state sign-in, fail-closed Shield checks, `runId`.
-- `frontend.md` (`templates/**`, `static/**`): bilingual rules, `escapeHtml` and `jsArg`, layout targets, and no
-  real employer names.
-- `product.md`: mission, the five product pillars, the visual identity (`#5B4DFB`, Plus Jakarta Sans and
-  JetBrains Mono), bilingual ID/EN on every public page, and the layout targets (1440 px desktop symmetry,
-  390 px mobile with no horizontal overflow).
-- `tech-security.md`: the stack, plus rules that must hold in every session. No secrets in code. PBKDF2 with
-  600,000 iterations. Anti-IDOR, anti-SSRF and anti-price-tampering. The UU PDP zero-knowledge vault. The
-  5-layer Gemini anti-abuse shield. The 3-layer trial lock. `make check` plus the 34-case suite before
-  release.
-
-What made the biggest difference was writing concrete, checkable numbers into steering, not adjectives.
-"600,000 iterations", "STANDAR 10 / PRO 80 / VIP 150 Gemini calls", "0 px overflow at 390 px" and "34 cases" can each be tested.
-Because steering is loaded into every session, a new chat starts with the same security rules, and the
-agent flags when code drifts from them.
-
-## Agent hooks (`.kiro/hooks/`)
-Four hooks, all `askAgent`:
-
-- **Unit Tests on Save**. Runs the fast unit suite when a rule, use case, parser or test is saved, and asks for a
-  regression test when the edit fixed a bug.
-- **UI Guard on Save**. When a template or the dashboard English dictionary is saved, runs the template tests,
-  checks the i18n JSON, and scans for real employer brands and unescaped values in inline handlers.
-- **Quality & Secret Guard (on save)**. Runs on every save of backend or extension source. It runs
-  `make check` (`python -W error -m py_compile` plus `node --check` on the extension), runs
-  `make check-schema` when a migration changes, and scans the file for hardcoded secrets (Google `AIza…`,
-  `sk-…`, private keys, database URLs with inline passwords). Problems are fixed in the same session, so
-  they never reach a commit.
-- **Auto-Sync Firefox build (on extension edit)**. Runs on any change under `extension/`. It syntax-checks
-  the file and rebuilds the Firefox MV3 package (`make ext-firefox`), so Chrome and Firefox never drift. It
-  also checks that `browser_specific_settings.gecko` survives and that no new permission was added without
-  a reason.
-
-## Skill and custom agent
-- `.kiro/skills/parallel-feature-review/SKILL.md`: the procedure we followed for the review (split by feature,
-  brief read-only sub-agents, verify every claim, reproduce first, then fix).
-- `.kiro/agents/reviewer.md`: a custom read-only reviewer. It loads the steering files and the skill, may run
-  Python and `git log/diff/show`, and is denied file writes.
-
-Both were written after the review, to make it repeatable. The review itself ran with Kiro's built-in sub-agents.
-
-## Sub-agents for parallel review
-For the final hardening pass we split about 47k lines of first-party code into five feature areas. We gave
-each area to its own Kiro sub-agent, all running in parallel with a clean context and a read-only brief:
-"find real bugs, prove each with file:line evidence or a snippet, no style nits". The areas were billing and
-trial, vault and CV, the Excel filler and forms, HR sync and Gemini, and extension and dashboard JS. The main
-agent then re-verified every claim before changing code. Findings included:
-
-- a plan name that sold the Platinum tier for the Gold price
-- a wrong vault PIN permanently destroying the encrypted data
-- `.xls` files that hung the server
+- a plan name containing "pro" sold the Platinum tier for the Gold price (an upgrade cost Rp 1.000)
+- a wrong vault PIN re-keyed the vault and destroyed the encrypted NIK and bank data
+- saving the locked profile view wiped the stored education and experience
+- crafted `.xls` files made the server loop forever, and a 400 KB `.docx` inflated to about 1.7 GB
+- an HR message could move a Kanban card backwards, and dates, times and zones were misread
 - stored XSS in the dashboard from scraped job titles
-- an extension endpoint path that returned 404, so AI answers in the extension never worked
+- the extension called an AI endpoint that returned 404, so AI answers never worked there
 
-The review is recorded as the `code-review-hardening` spec and the six bugfix specs.
+Vibe coding does not leave a record of intent, so I could only find these by reading the code against what it
+should do. That is why I added specs and tests afterwards.
 
-## Property-based testing
-`tests/unit/test_properties.py` uses Hypothesis on the pure functions that read untrusted text or guard
-money and quotas:
+## What I added after the build, and how it works
+These files were written after the code, to harden and to document it. They are not the plan the code followed.
 
-- **Salary parser:** formatted rupiah round-trips, a range reads as its lower end, and "juta" multiplies.
-- **Shield:** the daily quota never goes above the plan.
-- **Kanban:** an HR sync never moves a card backwards, and applying it twice is idempotent.
-- **Exports:** no exported cell can start a spreadsheet formula, and the sanitizer never loses text.
-- **Prices:** a quote never grants a tier its price does not pay for.
-- **Match score:** it stays in range.
-- **HR messages:** interview dates round-trip in six real formats (Indonesian and English month names,
-  `DD/MM/YYYY`, `DD.MM.YYYY`, ISO), times keep their WIB/WITA/WIT zone, and the output is always a valid
-  date and time.
+### Specs (`.kiro/specs/`, nine)
+- `karivio-career-os/` (requirements, design, tasks): documents the product as built, with EARS requirements.
+- `landing-page-ux/` (tasks): a research-first plan for reworking the landing page.
+- `code-review-hardening/` (requirements, design, tasks): the review above. It lists which requirements have no
+  automated test.
+- Six **bugfix specs** in Kiro's Current / Expected / Unchanged format: `bugfix-vault-data-loss`,
+  `bugfix-plan-tier-pricing`, `bugfix-hr-sync-parsing`, `bugfix-salary-parser`, `bugfix-untrusted-files`,
+  `bugfix-extension-autopilot`. Each names the tests that guard it and the gaps that remain. The Unchanged section
+  lists the behaviour that must keep working while the bug is fixed.
 
-PBT found a bug that our 610 example tests had missed. `Rp 8.000.000,00`, the common Indonesian format with
-cents, parsed as 800,000,000, which is 100× the salary. Hypothesis shrank the failure to `Rp 1,00 → 100`.
+I have not built a feature spec-first, so I cannot compare spec-driven and vibe coding on the same feature. What I can
+say is what each did here: vibe coding produced the whole product quickly, and the bugfix specs gave me a
+structure for fixing a defect without breaking its neighbours.
 
-## Verification we ask Kiro to keep green
-- `make check`: strict Python compile with warnings as errors, plus `node --check` on the extension.
+### Steering (`.kiro/steering/`, six)
+Three always load: `product.md`, `tech-security.md` and `structure.md` (the clean-architecture layers and the
+order for adding a feature; the dependency rule was checked against the code). Three load only for the files they
+apply to (`fileMatch`): `testing.md` (`tests/**`), `extension.md` (`extension/**`) and `frontend.md`
+(`templates/**`, `static/**`). I wrote the last four after the review, so the rules it found (tri-state sign-in,
+`escapeHtml` and `jsArg`, a failing test first, no real employer names) apply to future sessions.
+
+### Hooks (`.kiro/hooks/`, four, all `askAgent`)
+The quality and secret guard and the Firefox rebuild were already in place. After the review I added **Unit
+Tests on Save** (runs the fast unit suite and asks for a regression test when an edit fixed a bug) and **UI Guard on
+Save** (template tests, i18n JSON, real-brand scan, unescaped inline handlers).
+
+### Skill and custom agent
+`.kiro/skills/parallel-feature-review/SKILL.md` records the review procedure (split by feature, brief read-only
+sub-agents, verify every claim, reproduce first, then fix). `.kiro/agents/reviewer.md` is a read-only custom
+agent that loads the steering files and the skill and is denied file writes. I wrote both after the review, to make
+it repeatable; the review itself ran with Kiro's built-in sub-agents.
+
+### Property-based testing
+`tests/unit/test_properties.py` uses Hypothesis on the pure functions that read untrusted text or guard money and
+quotas: salary parsing, the daily quota, Kanban stage order, the export sanitizer, plan quotes, the match score,
+and HR dates and times in six formats (Indonesian and English month names, `DD/MM/YYYY`, `DD.MM.YYYY`, ISO).
+
+It found a bug the review and about 600 example tests had missed. `Rp 8.000.000,00`, the common Indonesian
+format with cents, parsed as 800,000,000, which is 100 times the salary. Hypothesis shrank it to `Rp 1,00 → 100`.
+
+### Regression tests that fail on the old code
+`tests/unit/test_hardening_regressions.py` covers the vault, the zip bomb, the merged-range `.xlsx` and the crafted
+`.xls` files. The hang tests run the loader in a child process with a timeout, so a regression fails the test
+instead of hanging the suite. I ran them against the pre-fix source and they fail there.
+
+## Verification
+- `make check`: strict Python compile plus `node --check` on the extension.
 - `pytest tests/unit`: 634 tests, including the properties and the hardening regressions.
-- `pytest tests/integration`: 89 tests against PostgreSQL.
-- `scripts/run_e2e.py`: the 34-case end-to-end suite. It covers API, security and payments, plus
-  Playwright checks at desktop 1440 px and mobile 390 px, with 0 JS console errors.
+- `pytest tests/integration`: 90 tests against PostgreSQL.
+- `scripts/run_e2e.py`: the 34-case end-to-end suite (API, security, payments, Playwright at 1440 px and 390 px,
+  0 JS console errors).
+- `web-ext lint` on the Firefox build: 0 errors.
 
-## What we did not use
-We did not use MCP servers, Kiro powers or Kiro Crew for this project. Specs, steering, hooks, a skill, a custom
-agent and sub-agents covered our workflow.
+## What I did not use
+MCP servers, Kiro powers and Kiro Crew. I also did not write feature specs before coding. The `.kiro/specs/`
+folder documents and hardens the product; it did not drive the build.

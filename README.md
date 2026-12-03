@@ -8,7 +8,7 @@
 >
 > - **Demo video (2:50):** DEMO_VIDEO_URL
 > - **Live app:** https://karivio.crediq.id (judge login details are in the Devpost form)
-> - **How we used Kiro:** [docs/KIRO_WRITEUP.md](./docs/KIRO_WRITEUP.md)
+> - **How Kiro was used:** [docs/KIRO_WRITEUP.md](./docs/KIRO_WRITEUP.md)
 
 ---
 
@@ -125,11 +125,13 @@ make test
 
 ## Built with Kiro
 
-Everything in [`.kiro/`](./.kiro) is part of how this project was built. The full write-up is in
-[docs/KIRO_WRITEUP.md](./docs/KIRO_WRITEUP.md).
+Karivio was built by **vibe coding in the Kiro IDE**: no feature specs were written first. Steering and
+hooks kept that fast build inside guardrails, and afterwards Kiro sub-agents, bugfix specs and property-based
+tests were used to find and lock down what it missed. The specs describe and harden the product; they did not
+drive the build. The full, honest write-up is in [docs/KIRO_WRITEUP.md](./docs/KIRO_WRITEUP.md).
 
-- **Specs** (`.kiro/specs/`, nine): `karivio-career-os` (EARS requirements → design → tasks for the whole
-  product), `landing-page-ux` (research-first landing rework), `code-review-hardening` (a parallel
+- **Specs** (`.kiro/specs/`, nine, written after the code): `karivio-career-os` (EARS requirements → design →
+  tasks documenting the product as built), `landing-page-ux` (research-first landing rework), `code-review-hardening` (a parallel
   per-feature review) and six `bugfix-*` specs (Current / Expected / Unchanged behaviour for the vault, billing
   and trial, HR sync, salary parsing, untrusted files and the extension).
 - **Steering** (`.kiro/steering/`, six): `product.md`, `tech-security.md` and `structure.md` always load;
