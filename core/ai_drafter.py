@@ -13,6 +13,7 @@ import time
 import hashlib
 import contextvars
 import threading
+import urllib.error
 import urllib.request
 import urllib.parse
 from datetime import datetime
@@ -24,6 +25,10 @@ from domain.entitlements import TIER_LIMITS, normalize_tier
 log = logging.getLogger(__name__)
 
 DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+# Tried in order after the primary model. gemini-2.5-flash and -flash-lite answer 404 for new keys
+# ("no longer available to new users"), so they are no longer in the chain.
+GEMINI_FALLBACK_MODELS = ("gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite")
+_RETIRED_MODELS: set = set()
 GEMINI_GLOBAL_DAILY_CAP = int(os.environ.get("GEMINI_GLOBAL_DAILY_CAP", "250"))
 _GEMINI_LOCK = threading.Lock()
 _GEMINI_CACHE: Dict[str, tuple] = {}  # hash -> (expires_ts, response_text)
@@ -79,7 +84,9 @@ def call_gemini_api(
     timeout: int = 15,
     user_id: Optional[str] = None,
     tier: Optional[str] = None,
+    json_mode: bool = False,
 ) -> Optional[str]:
+    """Text from Gemini, or None. `json_mode` asks the API for a JSON response (responseMimeType)."""
     if not api_key or not api_key.strip():
         return None
     # The plan comes from the session the request was authenticated with. An explicit tier is used only
@@ -93,7 +100,7 @@ def call_gemini_api(
     safe_tokens = max(64, min(1500, int(max_output_tokens or 350)))
 
     # 1. Deduplication Cache 15 menit (hemat kuota jika user klik berulang pesan yang sama)
-    cache_key = hashlib.sha256(f"{safe_prompt}|{safe_tokens}".encode("utf-8", errors="ignore")).hexdigest()
+    cache_key = hashlib.sha256(f"{safe_prompt}|{safe_tokens}|{int(json_mode)}".encode("utf-8", errors="ignore")).hexdigest()
     now_ts = time.time()
     with _GEMINI_LOCK:
         cached = _GEMINI_CACHE.get(cache_key)
@@ -106,9 +113,10 @@ def call_gemini_api(
 
     primary = model or DEFAULT_GEMINI_MODEL
     models_to_try = [primary]
-    for fallback_m in ("gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"):
+    for fallback_m in GEMINI_FALLBACK_MODELS:
         if fallback_m not in models_to_try:
             models_to_try.append(fallback_m)
+    models_to_try = [m for m in models_to_try if m not in _RETIRED_MODELS] or models_to_try[-1:]
 
     payload = {
         "contents": [
@@ -123,6 +131,8 @@ def call_gemini_api(
             "maxOutputTokens": safe_tokens
         }
     }
+    if json_mode:
+        payload["generationConfig"]["responseMimeType"] = "application/json"
     data = json.dumps(payload).encode("utf-8")
     for active_model in models_to_try:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{active_model}:generateContent"
@@ -149,6 +159,12 @@ def call_gemini_api(
                                 _GEMINI_CACHE.clear()
                             _GEMINI_CACHE[cache_key] = (now_ts + 900, text)
                         return text
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                # Retired for this key: stop spending a round-trip on it in this process.
+                _RETIRED_MODELS.add(active_model)
+            log.warning("Gemini API error (model %s): %s", active_model, e)
+            continue
         except Exception as e:
             log.warning("Gemini API error (model %s): %s", active_model, e)
             continue

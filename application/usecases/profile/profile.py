@@ -113,6 +113,6 @@ class GetAiSettings:
         has_key = bool(key and len(key.strip()) > 8)
         return {
             "has_gemini_key": has_key,
-            "model": self._env("GEMINI_MODEL", "gemini-2.5-flash") if has_key else "local-qa-engine",
+            "model": self._env("GEMINI_MODEL", "gemini-flash-latest") if has_key else "local-qa-engine",
             "provider": "Google Gemini 2.5 Flash" if has_key else "Karivio Knowledge Engine",
         }

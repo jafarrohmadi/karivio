@@ -52,6 +52,27 @@ def extract_text_from_cv_bytes(data: bytes, filename: str) -> str:
     raise ValueError("Format berkas tidak didukung. Unggah CV berformat .pdf atau .docx.")
 
 
+def loads_lenient_json(text: str) -> Optional[Any]:
+    """The JSON object in a model reply, tolerating code fences, text around it and trailing commas.
+
+    Returns None when no object can be read. A failed parse used to drop the whole AI result, so the
+    profile lost its work experience.
+    """
+    if not text:
+        return None
+    body = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", text.strip(), flags=re.I)
+    start, end = body.find("{"), body.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    candidate = body[start:end + 1]
+    for attempt in (candidate, re.sub(r",\s*([}\]])", r"\1", candidate)):
+        try:
+            return json.loads(attempt)
+        except ValueError:
+            continue
+    return None
+
+
 def _regex_parse_cv(raw_text: str) -> Dict[str, Any]:
     """Lapis 1: Ekstraksi deterministik (offline-safe) untuk email, HP, LinkedIn, nama, kota, IPK, pendidikan & skills."""
     lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
@@ -165,15 +186,15 @@ def parse_cv_to_profile(
             ai_raw = call_gemini_api(
                 api_key,
                 prompt,
-                max_output_tokens=1400,
+                max_output_tokens=1500,
                 timeout=22,
                 user_id=user_id,
                 tier=tier,
+                json_mode=True,
             )
             if ai_raw:
-                m_obj = re.search(r"\{[\s\S]*\}", ai_raw)
-                if m_obj:
-                    parsed = json.loads(m_obj.group(0))
+                parsed = loads_lenient_json(ai_raw)
+                if parsed is not None:
                     if isinstance(parsed, dict):
                         ai_pi = parsed.get("personal_info") or {}
                         for k in ("full_name", "email", "phone", "city", "linkedin", "birth_date", "gender", "headline", "about"):

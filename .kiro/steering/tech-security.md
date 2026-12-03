@@ -4,7 +4,7 @@
 - **Backend**: Python 3 + FastAPI (`server.py` + modular routers under `routers/`), ReportLab (ATS PDF generation), `pypdf` + stdlib `zipfile`/`xml` (PDF/DOCX CV parser), `openpyxl`/`xlrd` (HR Excel biodata filler).
 - **Database**: PostgreSQL 18 (`core/database.py`) with connection pooling, idempotent schema migrations, and indexed multi-tenant user isolation.
 - **Browser Extensions**: Manifest V3 (`extension/`) targeting both Chrome and Firefox (`scripts/build_firefox_ext.py`) with Shadow DOM Floating Widget, Sidepanel Autopilot controller, and Light/Dark theme sync.
-- **AI Engine**: Hybrid deterministic local engine + Google Gemini API (`core/ai_drafter.py`) using `X-goog-api-key` header and automatic model fallback (`gemini-flash-latest` → `gemini-flash-lite-latest` → `gemini-2.5-flash-lite` → `gemini-2.5-flash`).
+- **AI Engine**: Hybrid deterministic local engine + Google Gemini API (`core/ai_drafter.py`) using `X-goog-api-key` header and automatic model fallback (`gemini-flash-latest` → `gemini-flash-lite-latest` → `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite`; the 2.5 models return 404 for new keys) and JSON response mode for structured extraction.
 
 ## Mandatory Security & Anti-Abuse Guardrails
 1. **Zero Secret Leaks**: Never hardcode API keys, database passwords, or tokens in source code. Always load secrets from environment variables (`GEMINI_API_KEY`, `DATABASE_URL`) or gitignored `config.json`. Keep `config.example.json` clean.
