@@ -34,4 +34,5 @@ def render_welcome_page(user: Dict[str, Any], lang: str, vault_enabled: bool, va
         finish_url=finish_url,
         finish_label=finish_label,
         plan_qs=f"?plan={plan}" if plan_name else "",
+        wa_support_url="https://wa.me/" + "62857" + "17361403",  # same support number as the sign-up page
     )
