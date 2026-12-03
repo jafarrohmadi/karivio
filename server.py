@@ -5,13 +5,15 @@ Karivio — AI Career & Automated Job Application SaaS (FastAPI Entrypoint).
 Registers middleware and the feature handlers under handlers/.
 """
 
+import mimetypes
 import os
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from core.config import settings
+# python:slim images have no /etc/mime.types, so Python answered .webp with application/octet-stream.
+mimetypes.add_type("image/webp", ".webp")
 from contextlib import asynccontextmanager
 
 from core.logging_config import configure_logging

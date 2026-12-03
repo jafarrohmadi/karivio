@@ -176,7 +176,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         showToast(data.detail || data.message || "Email atau kata sandi salah.", false);
       }
     } catch (err) {
-      showToast("Gagal terhubung ke server Karivio (localhost:8000).", false);
+      showToast("Gagal terhubung ke server Karivio.", false);
     } finally {
       btnLogin.disabled = false;
       btnLogin.innerText = "Masuk Sekarang";
@@ -238,7 +238,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (e) {
       statusEl.className = "status-badge status-offline";
       statusEl.innerText = "Offline";
-      showToast("Pastikan server Karivio (localhost:8000) aktif!", false);
+      showToast("Pastikan server Karivio aktif!", false);
     }
 
     // 2. Check Candidate Profile & AI Engine Settings

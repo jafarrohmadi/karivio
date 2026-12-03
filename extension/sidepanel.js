@@ -195,7 +195,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         showToast(data.detail || data.message || "Gagal masuk. Periksa kembali email dan kata sandi.", false);
       }
     } catch (err) {
-      showToast("Gagal terhubung ke server Karivio (localhost:8000). Pastikan server backend aktif!", false);
+      showToast("Gagal terhubung ke server Karivio. Pastikan server backend aktif!", false);
     } finally {
       btnLogin.disabled = false;
       btnLogin.innerText = "Masuk Sekarang";

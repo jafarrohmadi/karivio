@@ -152,6 +152,24 @@ def _asgi_get(app, path):
     return asyncio.run(run())
 
 
+def test_webp_is_served_as_an_image_even_without_the_os_mime_table():
+    """python:slim has no /etc/mime.types and an older built-in table, so production answered octet-stream."""
+    import os
+    import subprocess
+    import sys
+    code = (
+        "import mimetypes\n"
+        "mimetypes.init(files=[])\n"
+        "mimetypes.types_map.pop('.webp', None); mimetypes.common_types.pop('.webp', None)\n"
+        "import server\n"
+        "print(mimetypes.guess_type('kanban-en.webp')[0])\n"
+    )
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    out = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, timeout=90,
+                         env={**os.environ, "PYTHONPATH": root})
+    assert out.stdout.strip().splitlines()[-1] == "image/webp", out.stderr[-400:]
+
+
 def test_static_landing_route_serves_images_with_cache_and_hides_other_static_files():
     from server import app
     status, headers = _asgi_get(app, "/static/landing/tracker-id.webp")

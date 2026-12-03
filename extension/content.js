@@ -553,7 +553,7 @@
     const profile = opts.profile || await getProfile();
     if (!profile) {
       if (window === window.top) {
-        showNotification("Gagal terhubung ke server Karivio (localhost:8000). Pastikan server aktif!", false);
+        showNotification("Gagal terhubung ke server Karivio. Pastikan server aktif!", false);
       }
       return { status: "error", filled: 0, unanswered: [] };
     }
