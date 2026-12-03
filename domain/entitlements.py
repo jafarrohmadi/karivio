@@ -45,7 +45,7 @@ TIER_LIMITS: Dict[str, Dict[str, Any]] = {
         "max_cv_variants": 2,
         "can_autopilot": True,
         "can_export_pdf": True,
-        "can_interview_ai": True,
+        "can_interview_ai": False,
         "can_excel_fill": True,
         "can_link_autofill": True,
         "can_gemini_ai": True,
@@ -126,11 +126,22 @@ def get_tier_policy(user: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     return policy
 
 
+_PLAN_NAMES = {"STANDAR": "Gold", "PRO": "Platinum", "VIP": "VIP"}
+
+
+def lowest_plan_with(feature_key: str) -> Optional[str]:
+    """Name of the cheapest plan that includes `feature_key`, taken from the plan table."""
+    for tier in ("STANDAR", "PRO", "VIP"):
+        if TIER_LIMITS[tier].get(feature_key):
+            return _PLAN_NAMES[tier]
+    return None
+
+
 def ensure_feature(policy: Dict[str, Any], feature_key: str, feature_name: str) -> Dict[str, Any]:
     if not policy.get(feature_key, False):
-        raise FeatureNotInPlanError(
-            f"Fitur {feature_name} memerlukan paket berlangganan aktif (Standar / Pro / VIP). Silakan aktifkan paket Anda melalui menu Upgrade."
-        )
+        plan = lowest_plan_with(feature_key)
+        where = f"tersedia mulai Paket {plan}" if plan else "memerlukan paket berlangganan aktif"
+        raise FeatureNotInPlanError(f"Fitur {feature_name} {where}. Silakan aktifkan atau upgrade paket Anda melalui menu Upgrade.")
     return policy
 
 

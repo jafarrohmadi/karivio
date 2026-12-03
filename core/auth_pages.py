@@ -131,7 +131,7 @@ def render_pricing_page(user_info: dict = None, lang: str = "id") -> str:
     plat_desc = "Full Gemini AI CV Tailoring, HR Excel automation, designed under each portal's daily limits." if is_en else "Full Gemini AI Tailor CV, modul Excel HRD, dan Mode Copilot dirancang di bawah batas harian tiap portal."
     plat_f1 = "<b>60 auto-applies per day</b> (JS max 30 · LI 20 · Glints 15)" if is_en else "<b>60 lamaran otomatis per hari</b> (JS maks 30 · LI 20 · Glints 15)"
     plat_f2 = "<b>Everything in Gold</b>" if is_en else "<b>Semua fitur Gold</b>"
-    plat_f3 = "Full Shield &middot; Red Flag JD Detector &amp; Auto-Learn Q&amp;A"
+    plat_f3 = "<b>8x the Gold Gemini allowance</b> (80 vs 10 a day) across all AI features" if is_en else "<b>Kuota Gemini 8x lipat Gold</b> (80 vs 10 per hari) untuk semua fitur AI"
     plat_f4 = "Gemini AI: HR Chat Auto-Reply, 1-Click Tailor PDF &amp; Recruiter Pitch" if is_en else "Gemini AI: Balas Chat HRD, 1-Klik Tailor PDF &amp; DM Rekruter"
     plat_f5 = "STAR Interview AI Coach &middot; 5 ATS CV variants" if is_en else "Latihan Interview AI (STAR) &middot; 5 variasi CV ATS"
     plat_btn = "Buy Platinum Plan (Bank Transfer)" if is_en else "Beli Paket Platinum (Transfer Bank)"

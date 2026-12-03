@@ -26,7 +26,8 @@ def test_gold_copy_matches_the_server(landing):
     cap = TIER_LIMITS["STANDAR"]["gemini_daily_cap"]
     assert f"JobStreet ({js}), LinkedIn ({li}), Glints ({gl})" in landing["id"]
     assert f"JobStreet ({js}), LinkedIn ({li}), Glints ({gl})" in landing["en"]
-    assert f"({cap}x/hari)" in landing["id"] and f"({cap}x/day)" in landing["en"]
+    assert f"({cap}x AI/hari, dibagi semua fitur AI)" in landing["id"]
+    assert f"({cap} AI calls/day, shared by all AI features)" in landing["en"]
 
 
 @pytest.mark.parametrize("tier", ["PRO", "VIP"])
@@ -51,3 +52,31 @@ def test_pricing_page_copy_matches_the_server(lang, per_day, js_word, gl_word):
         assert f"(JS {js_word} {js} · LI {li} · {gl_word} {gl})" in text, (lang, tier)
     vip_cap = TIER_LIMITS["VIP"]["gemini_daily_cap"]
     assert (f"({vip_cap}x/hari)" if lang == "id" else f"({vip_cap}x/day)") in text
+
+
+# ---- features sold per plan --------------------------------------------------------------------------
+def test_interview_ai_is_a_platinum_feature_everywhere():
+    assert [t for t in ("STANDAR", "PRO", "VIP") if TIER_LIMITS[t]["can_interview_ai"]] == ["PRO", "VIP"]
+    assert not TIER_LIMITS["TRIAL"]["can_interview_ai"] and not TIER_LIMITS["UNPAID"]["can_interview_ai"]
+
+
+def test_platinum_does_not_sell_extension_features_that_every_plan_gets(landing):
+    # Red Flag, Salary Guard and Auto-Learn run in the extension for everyone; the server cannot gate them.
+    for lang, text in landing.items():
+        assert "Red Flag JD Detector · Smart Salary Guard · Auto-Learn" not in text, lang
+    pricing = _text(auth_pages.render_pricing_page(user_info=None, lang="id"))
+    assert "Red Flag JD Detector" not in pricing and "Auto-Learn" not in pricing
+
+
+def test_gold_copy_says_the_gemini_calls_are_shared(landing):
+    assert "dibagi semua fitur AI" in landing["id"] and "shared by all AI features" in landing["en"]
+
+
+def test_the_refusal_names_the_cheapest_plan_that_has_the_feature():
+    from domain.entitlements import ensure_feature, get_tier_policy, lowest_plan_with
+    from domain.exceptions import FeatureNotInPlanError
+    assert lowest_plan_with("can_excel_fill") == "Gold" and lowest_plan_with("can_interview_ai") == "Platinum"
+    with pytest.raises(FeatureNotInPlanError, match="mulai Paket Platinum"):
+        ensure_feature(get_tier_policy({"id": "u", "tier": "STANDAR"}), "can_interview_ai", "Latihan Interview AI (STAR)")
+    with pytest.raises(FeatureNotInPlanError, match="mulai Paket Gold"):
+        ensure_feature(get_tier_policy({"id": "u", "tier": "UNPAID"}), "can_excel_fill", "Isi Biodata Excel HRD")
