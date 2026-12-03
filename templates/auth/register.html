@@ -120,14 +120,14 @@
                   <div class="text-sm font-black text-[#5B4DFB] mt-1">Rp 99rb<span class="text-[10px] font-semibold text-[#6B7280]">/30{{ ('d' if is_en else 'hr') }}</span></div>
                   <div class="text-[10px] text-[#6B7280] mt-0.5">Full AI + STAR + 60/{{ ('d' if is_en else 'hr') }}</div>
                 </button>
-                <button type="button" onclick="selectRegPlan('vip')" data-plan-card="vip" class="plan-opt rounded-2xl p-3 text-left cursor-pointer">
+                <div data-plan-card="vip" aria-disabled="true" class="plan-opt rounded-2xl p-3 text-left relative" style="opacity:.65;cursor:not-allowed;">
                   <div class="flex items-center justify-between gap-1">
                     <span class="text-xs font-extrabold text-[#111827]">VIP</span>
-                    <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800">90/{{ ('day' if is_en else 'hari') }}</span>
+                    <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600">{{ ('Soon' if is_en else 'Segera') }}</span>
                   </div>
-                  <div class="text-sm font-black text-[#5B4DFB] mt-1">Rp 149rb<span class="text-[10px] font-semibold text-[#6B7280]">/30{{ ('d' if is_en else 'hr') }}</span></div>
-                  <div class="text-[10px] text-[#6B7280] mt-0.5">{{ ('1-on-1 Coaching + WA' if is_en else '1-on-1 Coaching + WA') }}</div>
-                </button>
+                  <div class="text-sm font-black text-[#6B7280] mt-1">{{ ('Coming soon' if is_en else 'Segera hadir') }}</div>
+                  <div class="text-[10px] text-[#6B7280] mt-0.5">{{ ('Not on sale yet' if is_en else 'Belum dijual') }}</div>
+                </div>
               </div>
             </div>
 
@@ -322,8 +322,7 @@
     const REG_IS_EN = {{ ('true' if is_en else 'false') }};
     const PLAN_META = {
       gold: { name: 'Gold', price: 'Rp 49.000', priceEn: 'Rp 49,000', quota: 30 },
-      platinum: { name: 'Platinum', price: 'Rp 99.000', priceEn: 'Rp 99,000', quota: 60 },
-      vip: { name: 'VIP', price: 'Rp 149.000', priceEn: 'Rp 149,000', quota: 90 }
+      platinum: { name: 'Platinum', price: 'Rp 99.000', priceEn: 'Rp 99,000', quota: 60 }
     };
     let selectedRegPlan = 'platinum';
 
@@ -343,7 +342,9 @@
     }
 
     const sp = new URLSearchParams(window.location.search);
-    const incomingPlan = (sp.get('plan') || '').trim().toLowerCase();
+    // VIP is not on sale yet: an old ?plan=vip link lands on Platinum.
+    const incomingPlanRaw = (sp.get('plan') || '').trim().toLowerCase();
+    const incomingPlan = incomingPlanRaw === 'vip' ? 'platinum' : incomingPlanRaw;
     if (incomingPlan) selectRegPlan(incomingPlan);
 
     const incomingRefCode = (sp.get('ref') || '').trim().toUpperCase();
@@ -391,7 +392,7 @@
           let targetUrl = '/app';
           if (nextParam.startsWith('/') && !nextParam.startsWith('//')) {
             targetUrl = nextParam;
-          } else if (['gold', 'platinum', 'vip'].includes(incomingPlan)) {
+          } else if (['gold', 'platinum'].includes(incomingPlan)) {
             targetUrl = (REG_IS_EN ? '/en/pricing?plan=' : '/pricing?plan=') + encodeURIComponent(incomingPlan);
           }
           window.location.href = targetUrl;

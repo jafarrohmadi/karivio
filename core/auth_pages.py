@@ -6,6 +6,7 @@ Karivio - Minimalist Glints-Style Authentication & Pricing Pages
 2. Register Page (/register)
 3. Pricing & QRIS Manual Payment Modal/Page (/pricing)
 """
+import urllib.parse
 from core.templating import render_template
 
 def render_login_page(error_msg: str = "", lang: str = "id") -> str:
@@ -136,20 +137,15 @@ def render_pricing_page(user_info: dict = None, lang: str = "id") -> str:
     plat_f5 = "STAR Interview AI Coach &middot; 5 ATS CV variants" if is_en else "Latihan Interview AI (STAR) &middot; 5 variasi CV ATS"
     plat_btn = "Buy Platinum Plan (Bank Transfer)" if is_en else "Beli Paket Platinum (Transfer Bank)"
 
-    # VIP strings
-    vip_tag = "MAX QUOTA + FULL SERVICE" if is_en else "KUOTA MAKS + TERIMA BERES"
-    vip_badge = "90 / DAY" if is_en else "90 / HARI"
-    vip_name = "VIP Full-Service" if is_en else "VIP Terima Beres"
-    vip_period = "/ 30 days" if is_en else "/ 30 hari"
-    vip_promo = "Save 50% · Safe Multi-Portal Cap + 1-on-1 Onboarding" if is_en else "Hemat 50% · Kuota Aman Multi-Portal + 1-on-1 Onboarding"
-    vip_desc = "Maximum safe daily quota across all portals plus direct 1-on-1 setup &amp; priority Gemini AI." if is_en else "Kuota harian maksimal yang tetap aman di bawah limit tiap portal + setup 1-on-1 &amp; prioritas Gemini AI."
-    vip_f1 = "<b>90 auto-applies per day</b> (JS max 40 · LI 30 · Glints 20)" if is_en else "<b>90 lamaran otomatis per hari</b> (JS maks 40 · LI 30 · Glints 20)"
-    vip_f2 = "<b>Everything in Platinum</b>" if is_en else "<b>Semua fitur Platinum</b>"
-    vip_f3 = "Priority Gemini AI quota (150x/day)" if is_en else "Prioritas kuota Gemini AI tertinggi (150x/hari)"
-    vip_f4 = "1-on-1 VIP WhatsApp onboarding &amp; ATS CV review" if is_en else "Onboarding &amp; review CV ATS 1-on-1 via WhatsApp"
-    vip_f5 = "Priority feature &amp; extension updates" if is_en else "Akses prioritas update fitur &amp; ekstensi"
-    vip_btn = "Buy Done-For-You Plan (Bank Transfer)" if is_en else "Beli Paket Terima Beres (Transfer Bank)"
-
+    # VIP: announced, not for sale yet
+    vip_tag = "COMING SOON" if is_en else "SEGERA HADIR"
+    vip_name = "VIP Plan" if is_en else "Paket VIP"
+    vip_desc = "A high-volume plan for job seekers who apply every day. We are still preparing it." if is_en else "Paket volume tinggi untuk pencari kerja yang melamar setiap hari. Sedang kami siapkan."
+    vip_soon = "Coming Soon" if is_en else "Segera Hadir"
+    vip_soon_note = "Price & features announced at launch" if is_en else "Harga &amp; fitur diumumkan saat tersedia"
+    vip_btn = "Notify Me" if is_en else "Kabari Saya"
+    vip_waitlist_url = "https://wa.me/" + "62857" + "17361403" + "?text=" + urllib.parse.quote(
+        "Hello Karivio, please let me know when the VIP plan is available." if is_en else "Halo Karivio, kabari saya saat Paket VIP tersedia.")
     # Modal strings
     modal_title = "Manual Bank Transfer (BCA)" if is_en else "Transfer Bank Manual (BCA)"
     modal_desc = "Transfer via official BCA bank account using m-banking or ATM." if is_en else "Transfer via rekening resmi Bank BCA melalui m-banking atau ATM."
@@ -245,17 +241,12 @@ def render_pricing_page(user_info: dict = None, lang: str = "id") -> str:
         pricing_label=pricing_label,
         pricing_url=pricing_url,
         sub_hdr=sub_hdr,
-        vip_badge=vip_badge,
         vip_btn=vip_btn,
+        vip_soon=vip_soon,
+        vip_soon_note=vip_soon_note,
+        vip_waitlist_url=vip_waitlist_url,
         vip_desc=vip_desc,
-        vip_f1=vip_f1,
-        vip_f2=vip_f2,
-        vip_f3=vip_f3,
-        vip_f4=vip_f4,
-        vip_f5=vip_f5,
         vip_name=vip_name,
-        vip_period=vip_period,
-        vip_promo=vip_promo,
         vip_tag=vip_tag,
     )
 

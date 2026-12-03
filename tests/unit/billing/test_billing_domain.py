@@ -2,10 +2,10 @@ import pytest
 
 from domain.billing import OFFICIAL_PRICES, plan_name_to_tier, quote_plan
 from domain.entities.payment import Payment
-from domain.exceptions import DowngradeNotAllowedError, InvalidPlanError, PlanAlreadyActiveError
+from domain.exceptions import DowngradeNotAllowedError, InvalidPlanError, PlanAlreadyActiveError, PlanNotAvailableError
 
 
-@pytest.mark.parametrize("plan,price", [("Gold", 49000), ("Platinum", 99000), ("VIP", 149000)])
+@pytest.mark.parametrize("plan,price", [("Gold", 49000), ("Platinum", 99000)])
 def test_new_customer_pays_the_catalog_price(plan, price):
     q = quote_plan(plan, "UNPAID")
     assert (q.amount, q.is_upgrade, q.credit_amount) == (price, False, 0)
@@ -21,8 +21,11 @@ def test_upgrade_charges_only_the_difference():
     assert (q.from_tier, q.to_tier) == ("STANDAR", "PRO")
 
 
-def test_upgrade_to_vip_from_pro_charges_50k():
-    assert quote_plan("VIP", "PRO").amount == 50000
+@pytest.mark.parametrize("plan", [p for p in OFFICIAL_PRICES if plan_name_to_tier(p) == "VIP"])
+@pytest.mark.parametrize("tier", ["UNPAID", "TRIAL", "STANDAR", "PRO", "VIP"])
+def test_vip_is_coming_soon_under_every_name_for_every_customer(plan, tier):
+    with pytest.raises(PlanNotAvailableError, match="segera hadir"):
+        quote_plan(plan, tier)
 
 
 def test_downgrade_is_rejected():
@@ -30,16 +33,18 @@ def test_downgrade_is_rejected():
         quote_plan("Gold", "PRO")
 
 
-@pytest.mark.parametrize("tier", ["STANDAR", "PRO", "VIP"])
+@pytest.mark.parametrize("tier", ["STANDAR", "PRO"])
 def test_buying_the_active_tier_again_is_rejected(tier):
-    plan = {"STANDAR": "Gold", "PRO": "Platinum", "VIP": "VIP"}[tier]
+    plan = {"STANDAR": "Gold", "PRO": "Platinum"}[tier]
     with pytest.raises(PlanAlreadyActiveError):
         quote_plan(plan, tier)
 
 
-def test_top_tier_gets_the_specific_message():
-    with pytest.raises(PlanAlreadyActiveError, match="paket tertinggi"):
-        quote_plan("VIP", "VIP")
+def test_the_highest_plan_on_sale_gets_the_specific_message():
+    with pytest.raises(PlanAlreadyActiveError, match="paket tertinggi yang tersedia"):
+        quote_plan("Platinum", "PRO")
+    with pytest.raises(PlanAlreadyActiveError, match="paling tinggi|lebih tinggi"):
+        quote_plan("Gold", "STANDAR")
 
 
 @pytest.mark.parametrize("plan", ["", "Bogus", "gold", "Platinum "])

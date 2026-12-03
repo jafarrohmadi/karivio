@@ -6,7 +6,7 @@ Pure functions and constants: no framework, database or I/O.
 from dataclasses import dataclass
 from typing import Dict, Tuple
 
-from domain.exceptions import DowngradeNotAllowedError, InvalidPlanError, PlanAlreadyActiveError
+from domain.exceptions import DowngradeNotAllowedError, InvalidPlanError, PlanAlreadyActiveError, PlanNotAvailableError
 
 OFFICIAL_PRICES: Dict[str, int] = {
     "Gold": 49000,
@@ -37,11 +37,16 @@ TIER_RANK_AND_PRICE: Dict[str, Tuple[int, int, str]] = {
     "TRIAL": (0, 0, "Trial Gratis (7 Hari)"),
     "STANDAR": (1, 49000, "Gold (Tailor AI + Copilot)"),
     "PRO": (2, 99000, "Platinum (Full AI)"),
-    "VIP": (3, 149000, "VIP (Coaching + 90/Hari)"),
+    "VIP": (3, 149000, "VIP (90/Hari)"),
     "ADMIN": (4, 149000, "Admin"),
 }
 
 MIN_UPGRADE_AMOUNT = 1000
+# Plans that are announced but cannot be bought yet. They keep their entitlements, so an admin can still
+# grant one and an invoice created earlier is still honoured when it is confirmed.
+COMING_SOON_TIERS = frozenset({"VIP"})
+HIGHEST_AVAILABLE_RANK = max(rank for tier, (rank, _price, _label) in TIER_RANK_AND_PRICE.items()
+                             if tier not in COMING_SOON_TIERS and tier != "ADMIN")
 MAX_PENDING_INVOICES = 3
 
 
@@ -73,6 +78,8 @@ def quote_plan(plan_name: str, current_tier: str) -> PlanQuote:
         raise InvalidPlanError("Paket langganan tidak valid.")
     cur_rank, cur_price, cur_label = TIER_RANK_AND_PRICE.get(current_tier, (0, 0, "Belum Aktif"))
     target_tier = plan_name_to_tier(plan_name)
+    if target_tier in COMING_SOON_TIERS:
+        raise PlanNotAvailableError(f"Paket {target_tier} belum tersedia dan akan segera hadir. Silakan pilih Paket Gold atau Platinum.")
     tgt_rank, _tgt_price, tgt_label = TIER_RANK_AND_PRICE.get(target_tier, (1, OFFICIAL_PRICES[plan_name], plan_name))
 
     if cur_rank > 0 and tgt_rank < cur_rank:
@@ -81,8 +88,8 @@ def quote_plan(plan_name: str, current_tier: str) -> PlanQuote:
         )
     if cur_rank > 0 and tgt_rank == cur_rank:
         raise PlanAlreadyActiveError(
-            "Akun Anda sudah berada di paket tertinggi (VIP Unlimited)."
-            if cur_rank >= 3
+            "Akun Anda sudah berada di paket tertinggi yang tersedia."
+            if cur_rank >= HIGHEST_AVAILABLE_RANK
             else f"Paket {cur_label} Anda saat ini masih aktif. Silakan pilih paket lebih tinggi untuk upgrade."
         )
 

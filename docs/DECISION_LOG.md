@@ -200,3 +200,16 @@ Dokumen ini mencatat seluruh Keputusan Arsitektur & Produk (*Architectural Decis
   5. Tes mengunci angka kuota dan batas portal di landing dan halaman pricing agar sama dengan batas di kode.
 - **Konsekuensi:** Satu kolam Gemini per hari kini dipakai bersama oleh tailor CV, jawaban screening, Isi via Link (4 panggilan per tautan), email, cover letter, dan balas HRD. Pengguna Gold akan lebih cepat jatuh ke penyusun lokal daripada sebelumnya. Batas global (`GEMINI_GLOBAL_DAILY_CAP`, default 250) harus disesuaikan dengan jumlah pelanggan: jumlah batas per pengguna mudah melampauinya.
 
+---
+### DL-018: Dua Paket Dijual (Gold dan Platinum), VIP Segera Hadir
+- **Status:** Accepted | **Tanggal:** 2026-12-03 | **Memperbarui:** katalog paket di `domain/billing.py`
+- **Alternatif dipertimbangkan:** Menghapus VIP sepenuhnya; mempertahankan VIP sebagai paket volume tanpa layanan manusia; menjual review CV per sesi.
+- **Konteks:** VIP menjanjikan onboarding dan review CV 1-on-1 lewat WhatsApp, yang tidak akan dikerjakan. Tanpa itu, VIP hanya menambah 30 lamaran per hari dan 70 panggilan Gemini untuk harga 50% lebih mahal, dan pada pemakaian penuh biaya Gemini-nya 86% sampai 122% dari harga. Belum ada pelanggan, jadi menarik paket tidak merugikan siapa pun.
+- **Keputusan:**
+  1. Hanya Gold (Rp49.000) dan Platinum (Rp99.000) yang bisa dibeli. VIP tampil sebagai "Segera Hadir" tanpa harga dan tanpa janji layanan di landing, halaman pricing, halaman daftar, dashboard, dan syarat dan ketentuan.
+  2. Penegakannya di server: `quote_plan` menolak semua nama paket VIP dengan `PlanNotAvailableError` (HTTP 400, "segera hadir") untuk setiap pembeli. Tampilan hanya mengikuti.
+  3. Entitlement VIP di `TIER_LIMITS` dan `tier_for_plan` tidak dihapus, sehingga admin masih bisa memberi tier VIP dan invoice lama tetap dihormati saat dikonfirmasi.
+  4. Tautan lama `?plan=vip` diarahkan ke Platinum. Tombol "Kabari Saya" membuka WhatsApp admin dengan pesan terisi sebagai daftar tunggu manual.
+  5. Interview AI hanya untuk Platinum (sesuai iklan), dan Red Flag, Salary Guard, serta Auto-Learn tidak lagi dijual sebagai fitur Platinum karena berjalan di ekstensi untuk semua paket.
+- **Konsekuensi:** Garansi perpanjangan 30 hari kini hanya berlaku untuk Gold dan Platinum. Sebelum VIP dijual, tentukan isinya, harganya, dan batas Gemini yang menutup biaya, lalu hapus `COMING_SOON_TIERS` di `domain/billing.py` dan perbarui kartunya.
+

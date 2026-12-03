@@ -15,6 +15,10 @@ class InvalidPlanError(DomainError):
     pass
 
 
+class PlanNotAvailableError(DomainError):
+    pass
+
+
 class DowngradeNotAllowedError(DomainError):
     pass
 

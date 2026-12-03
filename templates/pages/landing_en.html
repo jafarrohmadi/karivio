@@ -1727,6 +1727,11 @@ section[id] { scroll-margin-top: 92px; }
 .ref-how { background: #F3F2FF; border: 1px solid #DDD6FE; border-radius: 16px; padding: 16px 18px; grid-column: 1 / -1; }
 .ref-how-title { font-size: 0.82rem; font-weight: 800; color: #312E81; margin-bottom: 4px; }
 .ref-how-text { font-size: 0.82rem; color: #4338CA; line-height: 1.55; }
+
+/* "Coming soon" plan card: content from the top, button at the bottom, no empty band in the middle. */
+.price-card.price-card-soon { justify-content: flex-start; }
+.price-card.price-card-soon .plan-price-box { border-bottom: 0; }
+.price-card.price-card-soon .btn { margin-top: auto; }
 </style>
 </head>
 <body>
@@ -2344,39 +2349,18 @@ document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close
         </a>
       </div>
       
-      <!-- Plan 3: VIP -->
-      <div class="price-card">
+      <!-- Plan 3: VIP (coming soon, not for sale) -->
+      <div class="price-card price-card-soon">
         <div class="plan-head">
           <div class="plan-name">VIP Plan</div>
-          <div class="plan-desc">Human-assisted 1-on-1 ATS CV review &amp; coaching via WhatsApp plus highest AI priority.</div>
+          <div class="plan-desc">A high-volume plan for job seekers who apply every day. We are still preparing it.</div>
         </div>
-        
         <div class="plan-price-box">
-          <div class="plan-price">Rp 149,000</div>
-          <div class="plan-period">30 Days · 1-on-1 Coaching + 90/Day</div>
+          <div class="plan-price">Coming Soon</div>
+          <div class="plan-period">Price &amp; features announced at launch</div>
         </div>
-        
-        <ul class="plan-features">
-          <li>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            <span><strong>Everything in Platinum</strong> &middot; up to 90/day (JS 40 · LI 30 · GL 20)</span>
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            <span><strong>1-on-1 Human CV Review &amp; Coaching</strong> via WhatsApp</span>
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            <span>Priority Gemini AI quota (150x/day)</span>
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            <span>Priority feature &amp; extension updates</span>
-          </li>
-        </ul>
-        
-        <a href="/en/pricing?plan=VIP" onclick="openCheckoutModal('VIP', 149000); return false;" class="btn btn-ghost" style="width: 100%; text-align: center;">
-          Select VIP Plan
+        <a id="vipWaitlist" href="/en/pricing" target="_blank" rel="noopener" class="btn btn-ghost" style="width: 100%; text-align: center;">
+          Notify Me
         </a>
       </div>
     </div>
@@ -2385,7 +2369,7 @@ document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close
       <div style="max-width: 720px;">
         <div style="font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #047857; margin-bottom: 4px;">Risk-Free Interview Guarantee</div>
         <strong style="font-size: 0.96rem; font-weight: 800; color: #064E3B;">No interview invitation within 30 days? Your next 30 days are FREE.</strong>
-        <p style="font-size: 0.82rem; color: #065F46; margin: 4px 0 0; line-height: 1.55;">Applies to all paid plans (Gold, Platinum, VIP) with at least 30 applications tracked in your Kanban CRM and a completed CV profile. Valid once per account &middot; <a href="/terms#pasal-3" style="color: #047857; font-weight: 700; text-decoration: underline;">See Terms</a>.</p>
+        <p style="font-size: 0.82rem; color: #065F46; margin: 4px 0 0; line-height: 1.55;">Applies to all paid plans (Gold and Platinum) with at least 30 applications tracked in your Kanban CRM and a completed CV profile. Valid once per account &middot; <a href="/terms#pasal-3" style="color: #047857; font-weight: 700; text-decoration: underline;">See Terms</a>.</p>
       </div>
       <span style="font-size: 0.78rem; font-weight: 800; color: #065F46; background: #FFFFFF; border: 1px solid #6EE7B7; padding: 8px 14px; border-radius: 12px; white-space: nowrap;">🛡️ Free 30-Day Extension</span>
     </div>
@@ -2403,7 +2387,7 @@ document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close
       <div>
         <span class="ref-badge">Karivio Referral Program</span>
         <h2 class="ref-title">Refer Friends, Earn 20% Cash Commission + 10 Bonus Quota</h2>
-        <p class="ref-text">Share your unique referral link with friends or job-seeker communities. <strong class="ref-strong">Your friends get an extended 10-Day Free Trial</strong>, and every time they upgrade to Gold, Platinum, or VIP, you earn a 20% commission plus 10 bonus applications automatically.</p>
+        <p class="ref-text">Share your unique referral link with friends or job-seeker communities. <strong class="ref-strong">Your friends get an extended 10-Day Free Trial</strong>, and every time they upgrade to Gold or Platinum, you earn a 20% commission plus 10 bonus applications automatically.</p>
         <div class="ref-actions">
           <a href="/en/register" class="btn btn-primary ref-cta">Get My Referral Link &rarr;</a>
           <span class="ref-note">Free to join &middot; Unlimited invites</span>
@@ -2774,8 +2758,7 @@ function updateKarivioCalc(val) {
   var rec = document.getElementById('calcRecPlan');
   if (rec) {
     if (d <= 10) rec.textContent = CM_IS_EN ? 'Gold Plan (Rp 49,000)' : 'Paket Gold (Rp 49.000)';
-    else if (d <= 25) rec.textContent = CM_IS_EN ? 'Platinum Plan (Rp 99,000)' : 'Paket Platinum (Rp 99.000)';
-    else rec.textContent = CM_IS_EN ? 'VIP Plan (90/Day · Rp 149,000)' : 'Paket VIP (90/Hari · Rp 149.000)';
+    else rec.textContent = CM_IS_EN ? 'Platinum Plan (Rp 99,000)' : 'Paket Platinum (Rp 99.000)';
   }
 }
 function switchCmBank(key) {
@@ -2900,6 +2883,12 @@ function closeCheckoutModal() {
     if (mm && mm.classList.contains('is-open') && !e.target.closest('#topNav')) toggleMenu(false);
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggleMenu(false); });
+})();
+</script>
+<script>
+(function () {
+  var a = document.getElementById('vipWaitlist');
+  if (a) { a.href = 'https://wa.me/' + ('62857' + '17361403') + '?text=' + encodeURIComponent("Hello Karivio, please let me know when the VIP plan is available."); }
 })();
 </script>
 </body>

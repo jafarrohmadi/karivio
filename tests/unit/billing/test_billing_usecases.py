@@ -9,6 +9,7 @@ from domain.entities.payment import Payment
 from domain.exceptions import (
     DowngradeNotAllowedError,
     InvalidPlanError,
+    PlanNotAvailableError,
     TooManyPendingInvoicesError,
     TrialNotEligibleError,
 )
@@ -130,3 +131,18 @@ def test_trial_refusal_surfaces_the_reason_and_logs_nothing():
     with pytest.raises(TrialNotEligibleError, match="Nomor sudah dipakai"):
         ActivateTrial(trials, activity).execute(ActivateTrialCommand("u1", "Budi", "0812", False))
     assert activity.events == []
+
+
+@pytest.mark.parametrize("plan", ["VIP", "Paket VIP", "VIP Terima Beres", "Full Service"])
+@pytest.mark.parametrize("tier", ["UNPAID", "TRIAL", "STANDAR", "PRO"])
+def test_a_vip_order_is_refused_and_leaves_no_invoice_or_log(plan, tier):
+    uc, payments, activity = make_usecase()
+    with pytest.raises(PlanNotAvailableError, match="segera hadir"):
+        uc.execute(cmd(plan, tier))
+    assert payments.rows == [] and activity.events == []
+
+
+def test_the_http_layer_reports_a_vip_order_as_a_client_error_with_the_message():
+    from handlers.error_mapping import http_error
+    exc = http_error(PlanNotAvailableError("Paket VIP belum tersedia dan akan segera hadir."))
+    assert exc.status_code == 400 and "segera hadir" in exc.detail

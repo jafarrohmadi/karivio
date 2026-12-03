@@ -7820,8 +7820,8 @@ ${candPhone} | ${candEmail}`;
         perks: ['Semua fitur Gold + Gemini AI (80x/hari): Tailor PDF & Balas Chat HRD', 'Latihan Interview AI (Metode STAR)', 'Multi-CV hingga 5 varian', 'Kuota hingga 60/hari (dirancang di bawah batas tiap portal)']
       },
       VIP: {
-        name: 'VIP', tier: 'VIP', rank: 3, label: 'Paket VIP (Coaching + 90/Hari)', price: 149000, quota: '90 lamaran/hari',
-        perks: ['Semua fitur Platinum + Prioritas Gemini AI tertinggi (150x/hari)', '1-on-1 Review CV ATS & Coaching langsung via WhatsApp', 'Kuota hingga 90/hari (JS 40 · LI 30 · GL 20)', 'Akses prioritas pembaruan fitur & ekstensi']
+        name: 'VIP', tier: 'VIP', rank: 3, label: 'Paket VIP', price: 149000, quota: '90 lamaran/hari', comingSoon: true,
+        perks: ['Semua fitur Platinum + kuota harian dan AI yang lebih besar']
       }
     };
     let activeDashPlanKey = 'Platinum';
@@ -7845,9 +7845,10 @@ ${candPhone} | ${candEmail}`;
       let candidate = 'Platinum';
       if (p.includes('vip') || p.includes('terima')) candidate = 'VIP';
       else if (p.includes('gold') || p.includes('standar')) candidate = 'Gold';
+      if (DASH_PLANS[candidate].comingSoon) candidate = 'Platinum';
       if (DASH_PLANS[candidate].rank <= curRank) {
-        const nextHigher = Object.values(DASH_PLANS).find(m => m.rank > curRank);
-        return nextHigher ? nextHigher.name : 'VIP';
+        const nextHigher = Object.values(DASH_PLANS).find(m => m.rank > curRank && !m.comingSoon);
+        return nextHigher ? nextHigher.name : candidate;
       }
       return candidate;
     }
@@ -7863,6 +7864,10 @@ ${candPhone} | ${candEmail}`;
     function selectDashPlan(planKey) {
       const curRank = getUserCurrentRank();
       const meta = DASH_PLANS[planKey] || DASH_PLANS.Platinum;
+      if (meta.comingSoon) {
+        showToast('Paket VIP segera hadir. Untuk sekarang pilih Paket Gold atau Platinum.', true);
+        return;
+      }
       if (curRank > 0 && meta.rank <= curRank) {
         showToast(meta.rank < curRank ? 'Tidak dapat downgrade ke paket lebih rendah.' : 'Paket ini sedang aktif di akun Anda.', true);
         return;
@@ -7875,6 +7880,17 @@ ${candPhone} | ${candEmail}`;
         const priceTag = document.getElementById('dash-plan-price-' + k);
         const badgeTag = document.getElementById('dash-plan-badge-' + k);
         if (!btn) return;
+        if (m.comingSoon) {
+          btn.disabled = true;
+          btn.className = 'p-3 rounded-xl border border-[#ECEEF5] bg-[#F8F9FC] text-left opacity-70 cursor-not-allowed';
+          if (badgeTag) {
+            badgeTag.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600';
+            badgeTag.innerText = 'Segera';
+            badgeTag.classList.remove('hidden');
+          }
+          if (priceTag) priceTag.innerText = 'Segera hadir';
+          return;
+        }
         const locked = curRank > 0 && m.rank <= curRank;
         btn.disabled = locked;
         if (locked) {
@@ -7915,15 +7931,16 @@ ${candPhone} | ${candEmail}`;
       const perksEl = document.getElementById('dash-pick-perks');
       const ctaBtn = document.getElementById('btn-dash-create-order');
 
-      if (curRank >= 3) {
-        if (titleEl) titleEl.innerText = 'Paket VIP Unlimited (Aktif)';
+      if (curRank >= 2) {
+        const topKey = curRank >= 3 ? 'VIP' : 'Platinum';
+        if (titleEl) titleEl.innerText = DASH_PLANS[topKey].label + ' (Aktif)';
         if (priceEl) priceEl.innerHTML = '<span class="text-emerald-600 text-xs font-extrabold">Paket Tertinggi</span>';
         if (diffNoteEl) diffNoteEl.classList.add('hidden');
-        if (perksEl) perksEl.innerHTML = DASH_PLANS.VIP.perks.map(p => `<li class="flex items-center gap-2"><i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i><span>${p}</span></li>`).join('');
+        if (perksEl) perksEl.innerHTML = DASH_PLANS[curRank >= 3 ? 'VIP' : 'Platinum'].perks.map(p => `<li class="flex items-center gap-2"><i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i><span>${p}</span></li>`).join('');
         if (ctaBtn) {
           ctaBtn.disabled = true;
           ctaBtn.className = 'w-full py-3 px-4 bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-xs rounded-xl flex items-center justify-center gap-2 cursor-not-allowed';
-          ctaBtn.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Akun Anda Sudah di Paket Tertinggi (VIP)</span>';
+          ctaBtn.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Akun Anda Sudah di Paket Tertinggi yang Tersedia</span>';
         }
         lucide.createIcons();
         return;
@@ -8059,13 +8076,13 @@ ${candPhone} | ${candEmail}`;
             <div id="dash-plan-price-Platinum" class="text-xs font-black text-[#5B4DFB] mt-0.5">Rp 99rb</div>
             <div class="text-[10px] text-[#6B7280] mt-0.5">60/hari + AI</div>
           </button>
-          <button type="button" id="dash-plan-btn-VIP" onclick="selectDashPlan('VIP')" class="p-3 rounded-xl border border-[#ECEEF5] bg-white hover:border-[#5B4DFB]/40 text-left transition cursor-pointer">
+          <button type="button" id="dash-plan-btn-VIP" onclick="selectDashPlan('VIP')" disabled class="p-3 rounded-xl border border-[#ECEEF5] bg-[#F8F9FC] text-left opacity-70 cursor-not-allowed">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[11px] font-extrabold text-[#111827]">VIP</span>
-              <span id="dash-plan-badge-VIP" class="hidden text-[9px] font-extrabold px-1.5 py-0.5 rounded-full"></span>
+              <span id="dash-plan-badge-VIP" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600">Segera</span>
             </div>
-            <div id="dash-plan-price-VIP" class="text-xs font-black text-[#5B4DFB] mt-0.5">Rp 149rb</div>
-            <div class="text-[10px] text-[#6B7280] mt-0.5">90/hari + VIP</div>
+            <div id="dash-plan-price-VIP" class="text-xs font-black text-[#6B7280] mt-0.5">Segera hadir</div>
+            <div class="text-[10px] text-[#6B7280] mt-0.5">Belum dijual</div>
           </button>
         </div>
 
