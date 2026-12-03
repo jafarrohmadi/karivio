@@ -980,10 +980,17 @@ class _Applicant:
             else (self.height_str or self.weight_str)
         self.sim_val = pv(["driving_license", "sim"], "SIM C")
 
-        gender = pv("gender", "female").lower()
-        is_female = self.is_female = gender.startswith(("f", "p", "w"))
-        self.gender_text = ("Female" if is_female else "Male") if en else ("Perempuan" if is_female else "Laki-laki")
-        self.gender_code = ("F" if is_female else "M") if en else ("P" if is_female else "L")
+        gender = pv("gender", "female").strip().lower()
+        # "P" is the Indonesian code for Perempuan, but "Pria" means male, so a leading "p" is not enough.
+        is_female = self.is_female = gender in ("f", "p", "w") or gender.startswith(("female", "perempuan", "wanita", "woman"))
+        is_male = gender in ("m", "l") or gender.startswith(("male", "laki", "pria", "man"))
+        # An unknown gender stays blank instead of defaulting to male.
+        self.gender_known = is_female or is_male
+        if not self.gender_known:
+            self.gender_text = self.gender_code = ""
+        else:
+            self.gender_text = ("Female" if is_female else "Male") if en else ("Perempuan" if is_female else "Laki-laki")
+            self.gender_code = ("F" if is_female else "M") if en else ("P" if is_female else "L")
 
         marital = pv("marital_status", "single").lower()
         if any(k in marital for k in ["divorce", "cerai"]):
@@ -1767,7 +1774,7 @@ def _tick(s: _Sheet, desc: str, row: int, options: List[str], side: str = "left"
 
 def _tick_choice_boxes(s: _Sheet, a: _Applicant) -> None:
     """Gender/marital option boxes (only when no text field took them), information source, placement, environment."""
-    if "gender" not in s.filled_keys:
+    if "gender" not in s.filled_keys and a.gender_known:
         want = ["female", "perempuan", "wanita"] if a.is_female else ["male", "laki-laki", "laki - laki", "pria"]
         for row in _rows_with(s, lambda t: t in ("female", "perempuan", "wanita")):
             if row < 40 and _tick(s, "Jenis Kelamin", row, want):

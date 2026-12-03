@@ -5546,7 +5546,7 @@ ${candPhone} | ${candEmail}`;
           statusEl.innerHTML = `<span>✓ Terisi ${c.personal_fields || 0} data diri, ${c.experiences || 0} pengalaman, ${c.education || 0} pendidikan, ${c.skills || 0} keahlian &amp; CV ATS Karivio siap!</span> ${dlLink}`;
         }
         showToast('Profil terisi otomatis & CV versi ATS Karivio selesai dibuat!');
-        await loadProfile();
+        await loadProfileData();
       } catch (err) {
         if (statusEl) {
           statusEl.className = 'mt-2 text-xs font-bold text-rose-600';

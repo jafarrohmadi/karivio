@@ -402,6 +402,9 @@ def _fill_question_lines(raw_text: str, facts: _CandidateFacts, qa_list: list) -
             continue
         if re.match(r"^(selamat|halo|hai|dear|kami tunggu|terima kasih|regards|hormat|saya\s+[A-Z]|saat ini kami|sebagai tahap)", ln, re.I):
             continue
+        # A lead-in such as "Mohon dibantu isi data berikut:" introduces the questions; it is not one.
+        if ln.endswith(":") and re.search(r"\b(berikut(nya)?|di bawah ini|following|below)\b", ln, re.I):
+            continue
         is_q = ln.endswith(":") or ln.endswith("?") or bool(re.match(r"^(?:\d+[.)]\s*|[-•*]\s*)?[A-Za-z][^:]{2,65}:\s*(?:bekerja\s*/\s*tidak.*|\.\.\.|_+)?$", ln, re.I))
         if not is_q:
             continue
@@ -448,6 +451,9 @@ def _gemini_answer_open_questions(api_key: str, facts: _CandidateFacts, filled_l
     for i, (line_idx, label_key, _, has_colon) in enumerate(capped_qs):
         if i < len(answers) and str(answers[i]).strip():
             clean_ans = str(answers[i]).strip()
+            if "di luar topik" in clean_ans.lower():
+                continue  # the guard's marker is for us, not for the recruiter; keep the "fill in" placeholder
+
             filled_lines[line_idx] = f"{label_key}: {clean_ans}" if has_colon else f"{label_key} {clean_ans}"
     return True
 

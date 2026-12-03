@@ -43,3 +43,18 @@ def test_message_without_questions_detects_none():
     msg = "Terima kasih sudah melamar."
     reply = build_hr_questionnaire_reply(msg, PROFILE, parse_hr_message(msg), [], tier="FREE")
     assert reply["detected_questions"] == 0
+
+
+def test_lead_in_line_is_not_treated_as_a_question():
+    msg = "Mohon dibantu isi data berikut:\nDomisili saat ini:\nEkspektasi gaji:"
+    reply = build_hr_questionnaire_reply(msg, PROFILE, parse_hr_message(msg), [], tier="FREE", gemini_api_key="")
+    assert reply["detected_questions"] == 2
+    assert "data berikut" not in reply["reply_text"].lower()
+
+
+def test_off_topic_marker_from_ai_never_reaches_the_reply(monkeypatch):
+    import core.ai_drafter as drafter
+    monkeypatch.setattr(drafter, "call_gemini_api", lambda *a, **k: '["[Di luar topik lamaran kerja]"]')
+    msg = "Ceritakan pengalaman Anda memimpin tim?"
+    reply = build_hr_questionnaire_reply(msg, PROFILE, parse_hr_message(msg), [], tier="PRO", gemini_api_key="k")
+    assert "di luar topik" not in reply["reply_text"].lower()

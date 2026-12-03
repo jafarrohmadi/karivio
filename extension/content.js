@@ -700,7 +700,9 @@
         pick = opts.find((o) => /jangan sertakan|don't include/.test(o.text));
         src = "cover_letter_skip";
       } else if (/jenis kelamin|gender|kelamin/.test(q)) {
-        const isFem = f.gender.startsWith("f") || f.gender.startsWith("p") || f.gender.startsWith("w");
+        // "p" alone is Perempuan, but "Pria" (male) also starts with "p"
+        const g = String(f.gender || "").trim().toLowerCase();
+        const isFem = ["f", "p", "w"].includes(g) || /^(female|perempuan|wanita|woman)/.test(g);
         pick = opts.find((o) => isFem ? /wanita|perempuan|female|\bp\b|\bf\b/i.test(o.text) : /pria|laki|male|\bl\b|\bm\b/i.test(o.text));
         src = "gender";
       } else if (/golongan darah|blood type/.test(q) && f.bloodType) {

@@ -19,8 +19,37 @@ from application.interfaces.forms import (
 from application.usecases.forms.pdf_publisher import ExportedPdf, PublishPdf
 from domain.entitlements import ensure_feature, get_tier_policy
 from domain.exceptions import FeatureNotInPlanError, NotFoundError, ServiceFailureError, ValidationFailedError
+from domain.forms import ensure_vault_unlocked
 
 log = logging.getLogger(__name__)
+
+_VAULT_PREFIX = "ENCv1$"
+
+
+def document_profile(profiles: DocumentProfiles, user: Mapping[str, Any], vault_key: Optional[str],
+                     action: str, require_unlocked: bool) -> Dict[str, Any]:
+    """The profile a CV document is rendered from, with vault-encrypted contact data decrypted.
+
+    The stored row keeps email, phone and other personal data encrypted once the vault is set up, so
+    rendering it directly printed ciphertext ("ENCv1$...") on the CV. With the vault open the decrypted
+    personal data replaces it; with the vault locked a PDF is refused (HTTP 423) and a preview is masked.
+    """
+    stored = dict(profiles.stored(user))
+    opened = profiles.vaulted(user, vault_key)
+    security = opened.get("vault_security") or {}
+    if not security.get("enabled"):
+        return stored
+    if security.get("locked") and require_unlocked:
+        ensure_vault_unlocked(opened, action)
+    for key, value in list(stored.items()):
+        if isinstance(value, str) and value.startswith(_VAULT_PREFIX):
+            stored[key] = ""
+    stored["personal_info"] = dict(opened.get("personal_info") or {})
+    if not security.get("locked"):
+        for key in ("education", "experiences"):
+            if opened.get(key) and not stored.get(key):
+                stored[key] = opened[key]
+    return stored
 
 
 def _gemini_key(user: Mapping[str, Any], keys: AiKeys) -> str:
@@ -32,8 +61,8 @@ class TailorCv:
         self._profiles, self._engine, self._keys = profiles, engine, keys
 
     def execute(self, user: Mapping[str, Any], job_title: str, company: str, job_description: str,
-                template: str, extra_keywords: Optional[List[str]]) -> Dict[str, Any]:
-        profile = self._profiles.stored(user)
+                template: str, extra_keywords: Optional[List[str]], vault_key: Optional[str] = None) -> Dict[str, Any]:
+        profile = document_profile(self._profiles, user, vault_key, "menyesuaikan CV", require_unlocked=False)
         template = (template or "resume_com").strip().lower()
         result = self._engine.tailor(profile, job_title.strip(), company.strip(), job_description.strip(),
                                      extra_keywords or [], _gemini_key(user, self._keys))
@@ -47,12 +76,12 @@ class ExportCvPdf:
 
     def execute(self, user: Mapping[str, Any], template: str = "", tailored: Optional[Dict[str, Any]] = None,
                 job_title: str = "", company: str = "", job_description: str = "",
-                extra_keywords: Optional[List[str]] = None) -> ExportedPdf:
+                extra_keywords: Optional[List[str]] = None, vault_key: Optional[str] = None) -> ExportedPdf:
         ensure_feature(get_tier_policy(user), "can_export_pdf", "Ekspor PDF CV ATS")
         uid = user["id"]
+        profile = document_profile(self._profiles, user, vault_key, "membuat PDF CV", require_unlocked=True)
         self._limiter.hit("pdf_export", uid, limit=10, window_sec=300,
                           message="Batas ekspor PDF sementara tercapai (maks 10x per 5 menit). Mohon tunggu sebentar.")
-        profile = self._profiles.stored(user)
         template = (template or "resume_com").strip().lower()
         if not tailored:
             tailored = self._engine.tailor(profile, job_title.strip(), company.strip(), job_description.strip(),
@@ -76,14 +105,15 @@ class QuickTailorPdf:
     def __init__(self, profiles: DocumentProfiles, engine: CvEngine, export: ExportCvPdf, files: FormFiles):
         self._profiles, self._engine, self._export, self._files = profiles, engine, export, files
 
-    def execute(self, user: Mapping[str, Any], job_title: str, company: str, job_description: str, template: str) -> QuickTailorResult:
+    def execute(self, user: Mapping[str, Any], job_title: str, company: str, job_description: str, template: str,
+                vault_key: Optional[str] = None) -> QuickTailorResult:
         ensure_feature(get_tier_policy(user), "can_export_pdf", "1-Klik Tailor CV PDF")
-        profile = self._profiles.stored(user)
+        profile = document_profile(self._profiles, user, vault_key, "membuat PDF CV", require_unlocked=True)
         title, comp, jd = job_title.strip(), company.strip(), job_description.strip()
         analyzed = self._engine.tailor(profile, title, comp, jd, [], None)
         exported = self._export.execute(
             user, template=(template or "executive").strip().lower(), tailored=analyzed["tailored"],
-            job_title=title, company=comp, job_description=jd,
+            job_title=title, company=comp, job_description=jd, vault_key=vault_key,
         )
         encoded = ""
         if self._files.exists(exported.path):
@@ -97,12 +127,12 @@ class LatestCvPdf:
     def __init__(self, forms: GeneratedForms, files: FormFiles, export: ExportCvPdf):
         self._forms, self._files, self._export = forms, files, export
 
-    def execute(self, user: Mapping[str, Any]) -> ExportedPdf:
+    def execute(self, user: Mapping[str, Any], vault_key: Optional[str] = None) -> ExportedPdf:
         for form in self._forms.list(user["id"], 30):
             name, path = form.get("output_filename") or "", form.get("file_path") or ""
             if name.lower().endswith(".pdf") and path and self._files.exists(path):
                 return ExportedPdf(name, path)
-        exported = self._export.execute(user, template="executive")
+        exported = self._export.execute(user, template="executive", vault_key=vault_key)
         if not self._files.exists(exported.path):
             raise ServiceFailureError("Gagal menyiapkan berkas CV PDF.")
         return exported
