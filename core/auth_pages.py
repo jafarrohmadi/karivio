@@ -61,7 +61,7 @@ def render_register_page(error_msg: str = "", lang: str = "id") -> str:
     doc_lang = "en" if is_en else "id"
     page_title = "Create Your Free Account | Karivio" if is_en else "Buat Akun Gratis | Karivio"
     home_url = "/en" if is_en else "/"
-    login_url = "/login"
+    login_url = "/en/login" if is_en else "/login"
     err_html = f"""
       <div class="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-medium flex items-center gap-2">
         <svg class="w-4 h-4 text-red-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01"/></svg>
@@ -165,14 +165,17 @@ def render_pricing_page(user_info: dict = None, lang: str = "id") -> str:
     modal_step3 = "Click the button below to confirm with WhatsApp Admin 24/7." if is_en else "Klik tombol di bawah untuk konfirmasi ke WhatsApp Admin 24/7."
 
     is_logged_in = bool(user_info and user_info.get("email"))
+    login_href = "/en/login" if is_en else "/login"
+    register_href = "/en/register" if is_en else "/register"
+    app_href = "/app?lang=en" if is_en else "/app"
     if is_logged_in:
-        auth_action_btns = f'<a href="/app" class="btn primary">{"Open Dashboard" if is_en else "Buka Dashboard"}</a>'
-        mobile_auth_btns = f'<a href="/app" class="btn primary" style="flex:1; text-align:center;">{"Dashboard" if is_en else "Buka Dashboard"}</a>'
+        auth_action_btns = f'<a href="{app_href}" class="btn primary">{"Open Dashboard" if is_en else "Buka Dashboard"}</a>'
+        mobile_auth_btns = f'<a href="{app_href}" class="btn primary" style="flex:1; text-align:center;">{"Dashboard" if is_en else "Buka Dashboard"}</a>'
     else:
-        auth_action_btns = f'''<a href="/login" class="btn ghost">{"Sign In" if is_en else "Masuk"}</a>
-          <a href="/register" class="btn primary">{"Get Started" if is_en else "Daftar Akun"}</a>'''
-        mobile_auth_btns = f'''<a href="/login" class="btn ghost" style="flex:1; text-align:center;">{"Sign In" if is_en else "Masuk"}</a>
-            <a href="/register" class="btn primary" style="flex:1; text-align:center;">{"Get Started" if is_en else "Daftar"}</a>'''
+        auth_action_btns = f'''<a href="{login_href}" class="btn ghost">{"Sign In" if is_en else "Masuk"}</a>
+          <a href="{register_href}" class="btn primary">{"Get Started" if is_en else "Daftar Akun"}</a>'''
+        mobile_auth_btns = f'''<a href="{login_href}" class="btn ghost" style="flex:1; text-align:center;">{"Sign In" if is_en else "Masuk"}</a>
+            <a href="{register_href}" class="btn primary" style="flex:1; text-align:center;">{"Get Started" if is_en else "Daftar"}</a>'''
 
     how_url = "/en#how-it-works" if is_en else "/#cara-kerja"
     features_url = "/en#features" if is_en else "/#fitur"

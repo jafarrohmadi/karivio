@@ -595,7 +595,7 @@
         } else if (res.status === 401 && banner) {
           banner.className = 'mb-3 p-2.5 rounded-xl text-xs font-medium leading-snug bg-indigo-50 border border-indigo-200 text-indigo-900';
           banner.innerHTML = isEn
-            ? 'Not signed in yet. You can transfer &amp; confirm directly via WhatsApp Admin below, or <a href="/login" class="underline font-bold">Sign In</a> to auto-track your invoice.'
+            ? 'Not signed in yet. You can transfer &amp; confirm directly via WhatsApp Admin below, or <a href="/en/login" class="underline font-bold">Sign In</a> to auto-track your invoice.'
             : 'Belum login? Anda tetap bisa langsung transfer &amp; konfirmasi via WhatsApp Admin di bawah, atau <a href="/login" class="underline font-bold">Masuk</a> agar invoice tercatat otomatis.';
           banner.classList.remove('hidden');
         } else if (!res.ok && data.detail && banner) {
