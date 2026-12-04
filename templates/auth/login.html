@@ -143,14 +143,11 @@
         </button>
       </form>
 
-      <div class="mt-6 pt-5 border-t border-[#F1F3F9] text-center space-y-3">
+      <div class="mt-6 pt-5 border-t border-[#F1F3F9] text-center">
         <p class="text-xs text-[#6B7280]">
           {{ no_acc_txt }}
           <a href="{{ reg_href }}" class="font-bold text-[#5B4DFB] hover:underline ml-1">{{ reg_cta_txt }}</a>
         </p>
-        <button type="button" onclick="fillDemoCredentials()" class="w-full py-2 px-3 rounded-xl bg-[#F3F2FF] hover:bg-[#E8E6FF] border border-[#DDD6FE] text-[11px] text-[#5B4DFB] font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> {{ demo_cta_txt }}
-        </button>
       </div>
     </div>
 
@@ -176,11 +173,6 @@
       var p = document.getElementById('login-password');
       if (p) p.value = '';
     });
-
-    function fillDemoCredentials() {
-      document.getElementById('login-email').value = '{{ demo_mail }}';
-      document.getElementById('login-password').value = 'demo123';
-    }
 
     async function handleLogin(e) {
       e.preventDefault();

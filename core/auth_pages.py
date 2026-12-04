@@ -11,7 +11,6 @@ from core.templating import render_template
 
 def render_login_page(error_msg: str = "", lang: str = "id") -> str:
     is_en = str(lang or "id").lower().startswith("en")
-    demo_mail = "".join(["demo", chr(64), "karivio.app"])
     home_href = "/en" if is_en else "/"
     reg_href = "/en/register" if is_en else "/register"
     title_txt = "Sign In | Karivio" if is_en else "Masuk | Karivio"
@@ -27,7 +26,6 @@ def render_login_page(error_msg: str = "", lang: str = "id") -> str:
     cta_txt = "Sign In Now" if is_en else "Masuk Sekarang"
     no_acc_txt = "Don't have an account yet?" if is_en else "Belum memiliki akun?"
     reg_cta_txt = "Create Free Account" if is_en else "Daftar Akun Baru"
-    demo_cta_txt = "Try Demo Account (1-Click Fill)" if is_en else "Coba Akun Demo (1-Klik Isi)"
     trust_1 = "UU PDP Protected" if is_en else "Terlindungi UU PDP"
     trust_2 = "Zero Portal Login Stored" if is_en else "Tanpa Sandi Portal"
     err_html = f"""
@@ -41,8 +39,6 @@ def render_login_page(error_msg: str = "", lang: str = "id") -> str:
         "auth/login.html",
         back_txt=back_txt,
         cta_txt=cta_txt,
-        demo_cta_txt=demo_cta_txt,
-        demo_mail=demo_mail,
         err_html=err_html,
         forgot_txt=forgot_txt,
         h2_txt=h2_txt,
